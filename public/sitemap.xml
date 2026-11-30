@@ -64,6 +64,9 @@
     <loc>https://dalgo.io/articles/switch-postgres-to-firestore/</loc>
   </url>
   <url>
+    <loc>https://dalgo.io/articles/test-go-without-database-mocks/</loc>
+  </url>
+  <url>
     <loc>https://dalgo.io/articles/typescript-database-abstraction/</loc>
   </url>
   <url>
