@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<script src="/theme.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Database transactions in Go: the closure pattern, read-only vs read-write — DALgo</title>
+<meta name="description" content="Golang database transactions: the Go transaction closure, a read-only transaction in Go, and how a Go database client commits or rolls back." />
+<link rel="canonical" href="https://dalgo.io/articles/go-database-transactions/" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
+<meta property="og:title" content="Database transactions in Go: the closure pattern, read-only vs read-write — DALgo" />
+<meta property="og:description" content="Golang database transactions: the Go transaction closure, a read-only transaction in Go, and how a Go database client commits or rolls back." />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://dalgo.io/articles/go-database-transactions/" />
+<meta property="article:published_time" content="2026-12-02" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%230d1117'/><text x='50%25' y='52%25' text-anchor='middle' dominant-baseline='middle' font-family='ui-monospace,monospace' font-size='28' font-weight='700' fill='%232f81f7'>d/</text></svg>" />
+<link rel="stylesheet" href="/styles.css" />
+<script src="/analytics.js" defer></script>
+<link rel="stylesheet" href="/theme.css" />
+<script src="/site.js" defer></script>
+</head>
+<body>
+
+<header class="AppHeader" role="banner">
+  <div class="AppHeader-inner">
+    <a class="AppHeader-brand" href="/" aria-label="DALgo home">
+      <span class="AppHeader-brand-mark" aria-hidden="true">
+        <span class="brand-dal">DAL</span><span class="brand-go">go</span>
+      </span>
+    </a>
+
+
+
+    <nav class="AppHeader-nav" aria-label="Documentation"><a href="/go/">Go</a><a href="/typescript/">TypeScript</a><a href="/adapters/">Adapters</a><a href="/quickstart/">Quick Start</a></nav>
+
+    <div class="AppHeader-actions"><label class="theme-control" data-theme-control hidden><span aria-hidden="true">◐</span><select data-theme-switch aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+
+    </div>
+  </div>
+</header>
+
+<main id="top">
+<article class="article">
+  <header class="article-header">
+    <p class="article-kicker"><a href="/articles/">Articles</a></p>
+    <h1>Database transactions in Go: the closure pattern, read-only vs read-write</h1>
+    <p class="article-meta"><time datetime="2026-12-02">2 December 2026</time></p>
+    <p class="article-standfirst">DALgo runs a transaction as a closure on dal.DB. On the adapters this page reads, a nil error commits and any other error rolls back. Read-only and read-write are separate calls, and the same function runs on the in-memory adapter.</p>
+  </header>
+  <nav class="Box toc" aria-label="On this page"><strong>On this page</strong><ol><li><a href="#what-acid-names">What ACID names</a></li>
+<li><a href="#begin-commit-and-rollback-with-database-sql">Begin, commit, and rollback with database/sql</a></li>
+<li><a href="#the-closure-or-run-in-transaction">The closure, or &quot;run in transaction&quot;</a></li>
+<li><a href="#retries-when-two-transactions-contend">Retries when two transactions contend</a></li>
+<li><a href="#why-read-only-and-read-write-are-different-calls">Why read-only and read-write are different calls</a></li>
+<li><a href="#how-dalgo-spells-the-same-idea">How DALgo spells the same idea</a></li>
+<li><a href="#read-a-record-update-it-commit">Read a record, update it, commit</a></li>
+<li><a href="#the-same-function-another-adapter-a-test">The same function, another adapter, a test</a></li>
+<li><a href="#faq">FAQ</a></li>
+<li><a href="#sources">Sources</a></li></ol></nav>
+  <div class="article-prose">
+<p>A database transaction is a group of reads and writes that the database applies together or not at all. A commit is the step that makes a transaction&#x27;s writes durable and visible to later work. A rollback is the step that discards those writes so the database is left as it was. A <a href="/articles/go-database-abstraction-layer/">database abstraction layer</a> (DAL) is a library that sits between application code and a database, so the program can store and load records without calling one vendor&#x27;s client. <a href="https://en.wikipedia.org/wiki/ACID" rel="noopener">ACID</a> is short for atomicity, consistency, isolation, and durability, the four properties associated with a database transaction. <a href="https://en.wikipedia.org/wiki/SQL" rel="noopener">SQL</a>, short for Structured Query Language, is the query language of a relational database. <a href="https://en.wikipedia.org/wiki/Create,_read,_update_and_delete" rel="noopener">CRUD</a>, short for create, read, update, and delete, names the four record operations. <a href="/">DALgo</a> is an <a href="https://github.com/dal-go/dalgo" rel="noopener">open-source</a> DAL for <a href="https://go.dev/" rel="noopener">Go</a> and TypeScript; the Go module is <a href="https://github.com/dal-go/dalgo" rel="noopener"><code>github.com/dal-go/dalgo</code></a>.</p>
+<p>This page is about golang database transactions: the Go transaction pattern of begin, do the work, then commit or roll back; the Go transaction closure that does the commit or rollback for you; and a read-only transaction in Go versus a read-write one. A golang database program often starts from <a href="https://pkg.go.dev/database/sql" rel="noopener"><code>database/sql</code></a>, the standard-library package a Go database client driver plugs into. <a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go</a> defines the layer this library is. <a href="/articles/go-repository-pattern/">Repository pattern in Go with a swappable storage backend</a> puts <code>Get</code> and <code>Save</code> in front of <a href="https://pkg.go.dev/github.com/dal-go/dalgo/dal#DB" rel="noopener"><code>dal.DB</code></a>. <a href="/articles/dalgo-vs-gorm/">DALgo vs GORM: a gorm alternative</a> is the comparison with <a href="https://gorm.io/docs/" rel="noopener">GORM</a>, whose transaction guide uses the same kind of callback. <a href="/articles/dalgo-vs-sqlc/">DALgo vs sqlc vs ent vs bun: choosing a Go data layer</a> compares the transaction shapes of sqlc, ent, and bun. <a href="/articles/test-go-without-database-mocks/">Testing Go code without a database: in-memory adapter vs a golang mock database</a> runs one transaction function on the in-memory adapter and on a generated mock. <a href="/articles/go-firestore-tutorial/">Firestore in Go: CRUD and transactions with DALgo</a> is the Firestore walkthrough, and <a href="/articles/switch-postgres-to-firestore/">Switching between PostgreSQL and Firestore in Go</a> is the same records on both stores. The handle is <a href="/interfaces/">/interfaces/</a>, the Go overview is <a href="/go/">/go/</a>, and the support matrix is <a href="/adapters/">/adapters/</a>. Nothing below is a benchmark.</p>
+<h2 id="what-acid-names">What ACID names</h2>
+<p><a href="https://en.wikipedia.org/wiki/ACID" rel="noopener">Wikipedia&#x27;s ACID article</a> defines the four properties. Each one, in one sentence, following that article:</p>
+<ul>
+<li>Atomicity means the transaction is one unit: it succeeds completely, or it fails completely and the database is left unchanged.</li>
+<li>Consistency means a transaction takes the database from one valid state to another, so the data it writes still satisfies the database&#x27;s rules, including constraints.</li>
+<li>Isolation means concurrent transactions leave the database in the state it would have reached if they had run one after another.</li>
+<li>Durability means that once a transaction has committed, it stays committed even if the system crashes, which usually means the effects were recorded in non-volatile storage.</li>
+</ul>
+<p>The isolation sentence is the strong form. A database&#x27;s isolation level decides how much of it you actually get. PostgreSQL&#x27;s <a href="https://www.postgresql.org/docs/current/sql-set-transaction.html" rel="noopener">SET TRANSACTION</a> page says <code>READ COMMITTED</code> is ordinarily the default, and that <code>SERIALIZABLE</code> is the level at which a pattern of reads and writes that could not have happened one transaction at a time ends with a <code>serialization_failure</code> rollback. The <a href="https://www.postgresql.org/docs/current/tutorial-transactions.html" rel="noopener">PostgreSQL transaction tutorial</a> states the practical half of atomicity and durability: a transaction bundles several steps into one all-or-nothing operation, and the updates are logged in permanent storage before the transaction is reported complete.</p>
+<h2 id="begin-commit-and-rollback-with-database-sql">Begin, commit, and rollback with database/sql</h2>
+<p>Go&#x27;s <a href="https://pkg.go.dev/database/sql" rel="noopener"><code>database/sql</code></a> package represents an in-progress transaction as a <a href="https://pkg.go.dev/database/sql#Tx" rel="noopener"><code>*sql.Tx</code></a>. The <a href="https://go.dev/doc/database/execute-transactions" rel="noopener">go.dev transactions page</a> says you obtain it from <code>DB.Begin</code> or <code>DB.BeginTx</code>, do the work with the <code>Tx</code> methods, then end it with <code>Commit</code> or <code>Rollback</code>. <a href="https://pkg.go.dev/database/sql#DB.Begin" rel="noopener"><code>Begin</code></a> starts a transaction at the driver&#x27;s default isolation level and uses <code>context.Background</code>. <a href="https://pkg.go.dev/database/sql#DB.BeginTx" rel="noopener"><code>BeginTx</code></a> takes a context and an optional <a href="https://pkg.go.dev/database/sql#TxOptions" rel="noopener"><code>*sql.TxOptions</code></a>. The same page says the context is used until the transaction is committed or rolled back, that canceling the context rolls the transaction back, and that <code>Commit</code> returns an error if that context was canceled. A nil <code>TxOptions</code> means the defaults. A non-default isolation level the driver does not support returns an error.</p>
+<p><code>Tx</code> must end with <a href="https://pkg.go.dev/database/sql#Tx.Commit" rel="noopener"><code>Commit</code></a> or <a href="https://pkg.go.dev/database/sql#Tx.Rollback" rel="noopener"><code>Rollback</code></a>. After either call, further operations on that transaction fail with <a href="https://pkg.go.dev/database/sql#ErrTxDone" rel="noopener"><code>ErrTxDone</code></a>. The go.dev page says a successful <code>Commit</code> applies the updates as one atomic change, and that a failed <code>Commit</code> means the results of <code>Query</code> and <code>Exec</code> on that <code>Tx</code> should be discarded. <code>Rollback</code> aborts the transaction. The same page says that even if <code>Rollback</code> fails, the transaction is no longer valid and has not been committed.</p>
+<p>The usual Go shape defers the rollback. The <a href="https://pkg.go.dev/database/sql#example-Tx.Prepare" rel="noopener"><code>Tx.Prepare</code> example</a> on pkg.go.dev is <code>defer tx.Rollback()</code>, with the comment that the rollback is ignored if the transaction has already been committed. The <a href="https://go.dev/doc/database/execute-transactions" rel="noopener">go.dev example</a> describes the same idea: commit before the function returns, and the deferred rollback becomes a no-op; if the function returns on an error first, the deferred rollback runs. A deferred call also runs when the surrounding function panics, before the panic continues, which is the <a href="https://go.dev/ref/spec#Defer_statements" rel="noopener">Go language rule for <code>defer</code></a>. So the deferred <code>Rollback</code> also runs if the function panics before <code>Commit</code>. The snippet below is that pattern. This page did not execute it.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>func RenameWithSQL(ctx context.Context, db *sql.DB, id, name string) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, "UPDATE users SET name = ? WHERE id = ?", name, id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}</code></pre></div>
+<p>Two limits from the go.dev page belong next to that snippet. Do not send the SQL statements <code>BEGIN</code> and <code>COMMIT</code> yourself; use the methods above, because the SQL statements can leave the database in an unpredictable state in a concurrent program. And do not call the non-transaction methods on <code>*sql.DB</code> while the transaction is open: those calls run outside it.</p>
+<p><code>TxOptions</code> has two fields, both present since Go 1.8: <code>Isolation</code> and <code>ReadOnly</code>. <code>Isolation</code> zero means the driver or database default. The named levels are <code>LevelDefault</code>, <code>LevelReadUncommitted</code>, <code>LevelReadCommitted</code>, <code>LevelWriteCommitted</code>, <code>LevelRepeatableRead</code>, <code>LevelSnapshot</code>, <code>LevelSerializable</code>, and <code>LevelLinearizable</code>. The <a href="https://pkg.go.dev/database/sql#IsolationLevel" rel="noopener">package docs</a> point at <a href="https://en.wikipedia.org/wiki/Isolation_%28database_systems%29#Isolation_levels" rel="noopener">Wikipedia&#x27;s isolation-level section</a> and say a driver that does not support a level may return an error. <code>ReadOnly</code> is how a caller asks for a read-only transaction. In <a href="https://go.dev/src/database/sql/ctxutil.go" rel="noopener"><code>ctxDriverBegin</code></a>, a driver that implements <code>driver.ConnBeginTx</code> receives that flag. A driver that does not, when <code>ReadOnly</code> is true, gets the error <code>sql: driver does not support read-only transactions</code>.</p>
+<h2 id="the-closure-or-run-in-transaction">The closure, or &quot;run in transaction&quot;</h2>
+<p>The closure pattern is a function you pass in. The helper commits when the function returns a nil error, and rolls back when it returns any other error or panics. <code>database/sql</code> does not provide that helper. Several libraries do, and a few lines of application code are the same idea.</p>
+<p><a href="https://github.com/jackc/pgx" rel="noopener">pgx</a> documents <a href="https://pkg.go.dev/github.com/jackc/pgx/v5#BeginFunc" rel="noopener"><code>BeginFunc</code></a>: it begins a transaction, and if the function returns no error it commits, and if the function returns an error it rolls back. The implementation in <a href="https://github.com/jackc/pgx/blob/master/tx.go" rel="noopener"><code>beginFuncExec</code></a> also defers <code>Rollback</code>. A panic therefore rolls the transaction back before the panic continues, and <code>Commit</code> is not called. The documented comment states the nil-versus-error contract. The panic path is what that <code>defer</code> does.</p>
+<p><a href="https://gorm.io/docs/transactions.html" rel="noopener">GORM&#x27;s transaction guide</a> shows <code>db.Transaction(func(tx *gorm.DB) error { ... })</code>. The sample comments say that returning any error rolls back, and returning nil commits the whole transaction. The function comment on <a href="https://github.com/go-gorm/gorm/blob/master/finisher_api.go" rel="noopener"><code>DB.Transaction</code></a> says the same. The <code>defer</code> in that function rolls back when the callback panics, when the callback returns an error, or when <code>Commit</code> returns an error. The guide&#x27;s manual example is the other shape: <code>Begin</code>, then a <code>defer</code> that recovers a panic and calls <code>Rollback</code>, then an explicit <code>Commit</code>.</p>
+<p>DALgo&#x27;s SQL adapter is the same contract on <code>*sql.Tx</code>. At <a href="https://github.com/dal-go/dalgo2sql/blob/v0.32.9/database.go" rel="noopener">dalgo2sql v0.32.9</a>, <code>finishTransaction</code> commits when the worker returns no error and rolls back when it returns one. If the rollback itself fails, the error is <a href="https://github.com/dal-go/dalgo/blob/v0.104.3/dal/errors.go" rel="noopener"><code>dal.NewRollbackError</code></a>, which keeps both the original error and the rollback error. The comment on <code>finishTransaction</code> says a worker that panics, or that ends its goroutine with <code>runtime.Goexit</code>, is rolled back too and then left to continue, so the transaction is not left holding a connection. This page did not open a SQL database.</p>
+<h2 id="retries-when-two-transactions-contend">Retries when two transactions contend</h2>
+<p>A conflict is not the same thing as an error the callback chose to return. The pages above do not describe <code>database/sql</code> retrying a transaction that lost a race. The caller starts a new one if it wants another try.</p>
+<p>PostgreSQL&#x27;s <a href="https://www.postgresql.org/docs/current/sql-set-transaction.html" rel="noopener">SET TRANSACTION</a> page says that under <code>SERIALIZABLE</code>, a pattern of reads and writes that could not have occurred one transaction at a time ends with one of them rolled back and a <code>serialization_failure</code> error. The application decides whether to run the transaction again.</p>
+<p>Cloud Firestore retries for you, on a read-write transaction, when the conflict is a concurrent edit. The <a href="https://firebase.google.com/docs/firestore/manage-data/transactions" rel="noopener">Firebase transactions guide</a> says a transaction is any number of <code>get()</code> operations followed by writes such as <code>set()</code>, <code>update()</code>, or <code>delete()</code>, and that read operations must come before write operations. If another client changes a document the transaction read, Cloud Firestore runs the entire transaction again. A transaction function might run more than once for that reason, so it should not directly modify application state. All writes execute at the end of a successful transaction, and a failed transaction writes nothing. The guide says you do not roll it back yourself. The <a href="https://github.com/googleapis/google-cloud-go/blob/main/firestore/transaction.go" rel="noopener">Go client&#x27;s <code>RunTransaction</code></a> states the split: if the function returns nil, it commits, and if that commit fails because of a conflicting transaction it retries the function, up to a maximum configured with <code>MaxAttempts</code> (the default constant is <code>DefaultTransactionMaxAttempts</code>, 5). If the function returns a non-nil error, it rolls back and returns that error, and it does not retry the function. A read-only transaction takes the path that returns after rollback and does not enter that retry.</p>
+<h2 id="why-read-only-and-read-write-are-different-calls">Why read-only and read-write are different calls</h2>
+<p>A read-only transaction is a transaction that is not allowed to modify data. A read-write transaction is one that may. The split is a database feature, not only a naming habit, and the three systems below treat it differently.</p>
+<p>In <code>database/sql</code>, <code>TxOptions.ReadOnly</code> is the request. A driver that implements <code>ConnBeginTx</code> is given the flag. A driver that does not implement it cannot honor the flag, and <code>BeginTx</code> returns <code>sql: driver does not support read-only transactions</code>, from the comment and the error in <a href="https://go.dev/src/database/sql/ctxutil.go" rel="noopener"><code>ctxutil.go</code></a>.</p>
+<p>PostgreSQL&#x27;s <a href="https://www.postgresql.org/docs/current/sql-set-transaction.html" rel="noopener">SET TRANSACTION</a> makes the access mode <code>READ WRITE</code> or <code>READ ONLY</code>. Read/write is the default. In a read-only transaction the server disallows <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>, <code>MERGE</code>, and <code>COPY FROM</code> against a table that is not temporary, plus the schema and privilege commands the page lists. The page calls this a high-level notion of read-only: it does not prevent every write to disk. The same statement sets the isolation level. <code>READ ONLY</code> combined with <code>SERIALIZABLE</code> and <code>DEFERRABLE</code> is the mode the page describes for a long-running report or backup: the transaction may block while it takes its snapshot, and then run without the normal serializable overhead and without being canceled by a serialization failure.</p>
+<p>Firestore&#x27;s application programming interface (API) has two modes. The <a href="https://docs.cloud.google.com/firestore/docs/reference/rest/v1/TransactionOptions" rel="noopener">TransactionOptions reference</a> is a union of <code>readOnly</code> and <code>readWrite</code>. <code>readOnly</code> means the transaction can only be used for read operations. <code>readWrite</code> means it can be used for both. The Go client&#x27;s <a href="https://pkg.go.dev/cloud.google.com/go/firestore#ReadOnly" rel="noopener"><code>firestore.ReadOnly</code></a> option makes the transaction read-only. The comment on that variable says read-only transactions cannot issue write operations, but are more efficient. A write inside one returns the client&#x27;s error <code>firestore: write in read-only transaction</code>. As the <code>RunTransaction</code> source cited above shows, a read-only transaction is not retried when a commit would have been a conflict. A read-write transaction is.</p>
+<p>The practical difference for application code is three rules. Use a read-only transaction for a group of reads that must see one consistent view and must not write. Use a read-write transaction when a later write depends on an earlier read, and do the reads first on Firestore. Keep side effects, such as sending mail or publishing a message, out of a callback that a backend may run more than once.</p>
+<h2 id="how-dalgo-spells-the-same-idea">How DALgo spells the same idea</h2>
+<p>DALgo does not hand the caller a <code>Commit</code> method. The caller passes a function. The types live in <a href="https://github.com/dal-go/dalgo/blob/v0.104.3/dal/transaction.go" rel="noopener"><code>dal/transaction.go</code></a> at v0.104.3.</p>
+<p><code>dal.DB</code> includes <code>TransactionCoordinator</code>, which is both a <code>ReadTransactionCoordinator</code> and a <code>ReadwriteTransactionCoordinator</code>. The two methods are:</p>
+<ul>
+<li><code>RunReadonlyTransaction(ctx, f ROTxWorker, options ...TransactionOption) error</code></li>
+<li><code>RunReadwriteTransaction(ctx, f RWTxWorker, options ...TransactionOption) error</code></li>
+</ul>
+<p><code>ROTxWorker</code> is <code>func(ctx context.Context, tx ReadTransaction) error</code>. <code>RWTxWorker</code> is <code>func(ctx context.Context, tx ReadwriteTransaction) error</code>. <code>ReadTransaction</code> is a <code>Transaction</code> plus a <code>ReadSession</code>. <code>ReadwriteTransaction</code> adds <code>ID() string</code> and a <code>ReadwriteSession</code>, which is a <code>ReadSession</code> plus a <code>WriteSession</code>. A typed-collection write such as <code>SetByID</code> takes a <code>WriteSession</code>. A <code>ReadTransaction</code> is not one, so that write does not compile inside <code>RunReadonlyTransaction</code>. A plain <code>dal.DB</code> is a <code>ReadSession</code>, so a read such as <code>GetData</code> can take it directly, and the same write does not compile on it either. The read-write callback is where the write session comes from.</p>
+<p><a href="https://github.com/dal-go/dalgo/blob/v0.104.3/dal/db_new.go" rel="noopener"><code>dal.NewDB</code></a> wraps the adapter. Its <code>RunReadwriteTransaction</code> calls the adapter with a worker that hands the callback a transaction whose writes run the framework pipeline, including record validation and before-save hooks, before the adapter sees them. <code>RunReadonlyTransaction</code> passes the read transaction through, with the framework&#x27;s query planning wrapped around it.</p>
+<p>Returning nil is the commit signal. Returning an error is the rollback signal. There is no <code>Commit</code> or <code>Rollback</code> on the DALgo transaction interface. What happens next is the adapter:</p>
+<ul>
+<li><a href="https://github.com/dal-go/dalgo2sql/blob/v0.32.9/database.go" rel="noopener">dalgo2sql v0.32.9</a> calls <code>finishTransaction</code>, described above. <code>RunReadonlyTransaction</code> appends <code>TxWithReadonly</code> and sets <code>sql.TxOptions.ReadOnly</code>. If <code>BeginTx</code> returns <code>sql: driver does not support read-only transactions</code>, it remembers that and begins again with <code>ReadOnly</code> false. The callback still receives a read-only DALgo transaction, so a typed write still does not compile. <code>RunReadwriteTransaction</code> begins with an empty <code>sql.TxOptions</code>. If the options mark the transaction read-only, it returns an error and does not begin. The begin call does not copy <code>TxWithIsolationLevel</code> into <code>sql.TxOptions.Isolation</code>.</li>
+<li><a href="https://github.com/dal-go/dalgo2firestore/blob/v0.11.5/transaction.go" rel="noopener">dalgo2firestore v0.11.5</a> calls the official client&#x27;s <code>RunTransaction</code> for both methods. <code>RunReadonlyTransaction</code> appends <code>TxWithReadonly</code>. The option builder passes <code>firestore.ReadOnly</code> when the transaction is read-only, and <code>firestore.MaxAttempts</code> when <code>Attempts()</code> is greater than zero. Commit, rollback, and the retry of a conflicting read-write transaction are the client&#x27;s, as cited above. <code>transaction.ID</code> returns an empty string.</li>
+<li>The in-memory adapter in the same v0.104.3 module is <a href="https://github.com/dal-go/dalgo/blob/v0.104.3/adapters/dalgo2memory/database.go" rel="noopener"><code>dalgo2memory</code></a>. <code>New</code> requires a profile. <code>RunReadonlyTransaction</code> runs the callback under a read lock and ignores the options. A context that is already inside a transaction returns <code>ErrNestedTransaction</code>. <code>RunReadwriteTransaction</code> on <code>FirestoreProfile</code> uses the optimistic path: writes stay buffered, a nil return commits them, and any other error discards them. A conflict is <code>ErrTransactionConflict</code>, and the callback is retried up to <code>TxWithAttempts</code> or, when that count is zero or negative, five times, the same default as the Firestore Go client. <code>SingleWriterProfile</code> holds one write lock for the whole callback, does not produce that conflict, and ignores <code>TxWithAttempts</code>. Both profiles reject a read that follows a write inside the transaction. <code>commit</code> runs only after the callback returns nil, so a panic never reaches it.</li>
+</ul>
+<p>The option constructors in <code>transaction.go</code> are <code>TxWithIsolationLevel</code>, <code>TxWithMessage</code>, <code>TxWithAttempts</code>, <code>TxWithReadonly</code>, and <code>TxWithCrossGroup</code>. <code>TxWithIsolationLevel</code> panics if the level is <code>TxUnspecified</code> or if a level was already set. The levels are <code>TxUnspecified</code>, <code>TxChaos</code>, <code>TxReadUncommitted</code>, <code>TxReadCommitted</code>, <code>TxRepeatableRead</code>, <code>TxSerializable</code>, and <code>TxSnapshot</code>. <code>TxWithMessage</code> sets a string the interface comment says a backend may surface, and it names dalgo2ingitdb using it as a git commit message. <code>TxWithCrossGroup</code> sets <code>IsCrossGroup</code>. The field comment says a cross-group transaction makes sense for Google App Engine. The three adapters in the list above do not read the isolation level, the message, or the cross-group flag in the transaction functions this page cites. An option the adapter does not read does not change that adapter&#x27;s transaction.</p>
+<p>An adapter that cannot run the operation returns an error instead of pretending. The <a href="/adapters/dalgo2mongodb/">MongoDB adapter page</a> records that <code>RunReadonlyTransaction</code> runs the callback as ordinary reads on the same handle, without snapshot isolation across calls, and that <code>RunReadwriteTransaction</code> returns <code>dal.ErrNotSupported</code>. The <a href="/adapters/">adapter matrix</a> is the inventory.</p>
+<h2 id="read-a-record-update-it-commit">Read a record, update it, commit</h2>
+<p><code>RenameUser</code> reads one user and writes a new name inside one read-write transaction. The read uses the <code>tx</code> argument, which is a <code>ReadSession</code>. The write uses the same <code>tx</code>, which is a <code>WriteSession</code>. Returning nil is the commit. Returning the error from <code>GetData</code> or <code>SetByID</code> is the rollback. <code>TxWithMessage</code> is set so the transaction carries a description. The adapters cited above do not read that message in the functions this page quotes. The call is still the option the core README shows.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>package users
+
+import (
+	"context"
+
+	"github.com/dal-go/dalgo/dal"
+)
+
+// User is the record stored in the "users" collection.
+type User struct {
+	Name  string
+	Email string
+}
+
+func (User) CollectionName() string { return "users" }
+
+// Users is a session-less handle. Reads take a dal.ReadSession.
+// Writes take a dal.WriteSession, which a plain dal.DB is not.
+var Users = dal.CollectionOf[string, User]()
+
+// RenameUser reads one user and writes the new name inside one transaction.
+func RenameUser(ctx context.Context, db dal.DB, id, name string) error {
+	return db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		user, err := Users.GetData(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		user.Name = name
+		return Users.SetByID(ctx, tx, id, user)
+	}, dal.TxWithMessage("rename user"))
+}</code></pre></div>
+<p>A read-only group of reads is the other method. The callback cannot call <code>SetByID</code>, because <code>ReadTransaction</code> has no write methods.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>func LoadUser(ctx context.Context, db dal.DB, id string) (User, error) {
+	var user User
+	err := db.RunReadonlyTransaction(ctx, func(ctx context.Context, tx dal.ReadTransaction) error {
+		loaded, err := Users.GetData(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		user = loaded
+		return nil
+	})
+	if err != nil {
+		return User{}, err
+	}
+	return user, nil
+}</code></pre></div>
+<p>On 2 December 2026 <code>RenameUser</code> was compiled and run against <code>github.com/dal-go/dalgo</code> v0.104.3, which requires <code>github.com/dal-go/record</code> <code>v0.1.6-0.20261201094123-a7001b3b931a</code>. The program opened <code>dalgo2memory.New</code> twice, once with <code>SingleWriterProfile</code> and once with <code>FirestoreProfile</code>. It stored a user inside <code>RunReadwriteTransaction</code>, called <code>RenameUser</code>, and <code>GetData</code> on the plain <code>dal.DB</code> returned the new name and the original email. A second transaction read the user, called <code>SetByID</code> with a different name, and returned an error: the name read afterwards was still the name <code>RenameUser</code> had committed. A callback that wrote a third name and then panicked left that same committed name in place, which is what skipping <code>commit</code> on the in-memory adapter does. <code>RunReadonlyTransaction</code> read the record. <code>RenameUser</code> on an id that had not been stored returned an error that <code>record.IsNotFound</code> recognized. Postgres and Firestore were not opened.</p>
+<h2 id="the-same-function-another-adapter-a-test">The same function, another adapter, a test</h2>
+<p><code>RenameUser</code> takes <code>dal.DB</code>. It does not import an adapter. The <a href="/articles/go-repository-pattern/">repository article</a> shows <code>OpenMemoryForTests</code>, <code>OpenSQLite</code>, <code>OpenPostgres</code>, and <code>OpenFirestore</code>, and a <code>Save</code> that is the same <code>RunReadwriteTransaction</code> shape. The <a href="/articles/test-go-without-database-mocks/">testing article</a> runs a function of this shape on <code>dalgo2memory</code> and on DALgo&#x27;s generated <code>mock_dal</code> backend wrapped with <code>dal.NewDB</code>. A pass on memory shows that this module&#x27;s in-memory adapter accepted the read and the write. It does not show that Postgres or Firestore accepted them. Those adapters implement the two methods, and they add the rules in the sections above: Firestore retries a conflicting read-write callback and rejects a read after a write, and dalgo2sql commits or rolls back one <code>database/sql</code> transaction and does not retry the callback.</p>
+<p>A test that matches the run on this page is short. <code>SingleWriterProfile</code> is the stand-in whose comment compares it to a store that serializes writers, such as SQLite. <code>FirestoreProfile</code> is the stand-in whose comment says it follows Firestore&#x27;s transaction rules, including contention and the rejection of a read after a write. Use the profile that matches the backend the test is standing in for. The <a href="https://github.com/dal-go/dalgo" rel="noopener">core module</a> is <a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT-licensed</a>.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>func TestRenameUser(t *testing.T) {
+	ctx := context.Background()
+	for _, profile := range []dalgo2memory.Profile{
+		dalgo2memory.SingleWriterProfile(),
+		dalgo2memory.FirestoreProfile(),
+	} {
+		db := dalgo2memory.New(profile)
+		err := db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+			return Users.SetByID(ctx, tx, "u1", User{Name: "Ada", Email: "ada@example.com"})
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := RenameUser(ctx, db, "u1", "Augusta"); err != nil {
+			t.Fatal(err)
+		}
+		got, err := Users.GetData(ctx, db, "u1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Name != "Augusta" || got.Email != "ada@example.com" {
+			t.Fatalf("got %+v", got)
+		}
+	}
+}</code></pre></div>
+<h2 id="faq">FAQ</h2>
+<h3 id="what-is-a-golang-database-transaction">What is a golang database transaction?</h3>
+<p>A golang database transaction is a group of reads and writes that commit together or roll back together. With <code>database/sql</code> the caller holds a <code>*sql.Tx</code> and calls <code>Commit</code> or <code>Rollback</code>. With DALgo the caller passes a function to <code>RunReadwriteTransaction</code> or <code>RunReadonlyTransaction</code>, and the adapter commits or rolls back from the error that function returns.</p>
+<h3 id="what-is-the-go-transaction-closure">What is the Go transaction closure?</h3>
+<p>The go transaction closure is a function passed to a helper that commits when the function returns nil and rolls back when it returns an error. pgx <code>BeginFunc</code>, GORM <code>db.Transaction</code>, and DALgo <code>RunReadwriteTransaction</code> are that helper. <code>database/sql</code> leaves <code>Commit</code> and <code>Rollback</code> to the caller. The deferred <code>Rollback</code> beside a later <code>Commit</code> is the manual form of the same idea, and it also runs if the function panics before <code>Commit</code>.</p>
+<h3 id="when-should-a-go-transaction-be-read-only">When should a Go transaction be read-only?</h3>
+<p>Use a read-only transaction when the work only reads and must not write. PostgreSQL&#x27;s <code>READ ONLY</code> mode rejects the data-modifying commands its <code>SET TRANSACTION</code> page lists. Firestore&#x27;s read-only mode cannot issue writes, and the Go client does not retry it the way it retries a conflicting read-write transaction. In DALgo, <code>RunReadonlyTransaction</code> passes a <code>dal.ReadTransaction</code>, which has no write methods, so a typed write does not compile.</p>
+<h3 id="does-the-same-dalgo-function-run-on-every-database">Does the same DALgo function run on every database?</h3>
+<p>It runs on adapters that implement the method. <code>RenameUser</code> ran on <code>dalgo2memory</code> with <code>SingleWriterProfile</code> and <code>FirestoreProfile</code>. <code>dalgo2sql</code> and <code>dalgo2firestore</code> implement both transaction methods, with the commit, rollback, and retry rules above. An adapter that cannot run a transaction returns an error such as <code>dal.ErrNotSupported</code> instead. The <a href="/adapters/">adapter matrix</a> is the list.</p>
+<h2 id="sources">Sources</h2>
+<p>Public docs and repository source, read on 2 December 2026. <code>RenameUser</code> was compiled and run that day against <a href="https://github.com/dal-go/dalgo" rel="noopener">dal-go/dalgo</a> v0.104.3, commit <a href="https://github.com/dal-go/dalgo/commit/9774060631dbd7ce7058f4126f7fb765aba0a491" rel="noopener">977406063</a>, on <code>dalgo2memory</code> with <code>SingleWriterProfile</code> and <code>FirestoreProfile</code>. The module requires <a href="https://github.com/dal-go/record" rel="noopener">dal-go/record</a> <code>v0.1.6-0.20261201094123-a7001b3b931a</code>. The run stored a user, renamed it, checked that an error return and a panic left the committed name in place, read it inside <code>RunReadonlyTransaction</code>, and checked <code>record.IsNotFound</code> for a missing id. The <code>database/sql</code>, pgx, and GORM snippets were not executed. Postgres and Firestore were not opened. This page is not a benchmark.</p>
+<ul>
+<li><a href="https://pkg.go.dev/database/sql" rel="noopener">database/sql</a>, including <a href="https://pkg.go.dev/database/sql#DB.Begin" rel="noopener"><code>Begin</code></a>, <a href="https://pkg.go.dev/database/sql#DB.BeginTx" rel="noopener"><code>BeginTx</code></a>, <a href="https://pkg.go.dev/database/sql#Tx" rel="noopener"><code>Tx</code></a>, <a href="https://pkg.go.dev/database/sql#Tx.Commit" rel="noopener"><code>Commit</code></a>, <a href="https://pkg.go.dev/database/sql#Tx.Rollback" rel="noopener"><code>Rollback</code></a>, <a href="https://pkg.go.dev/database/sql#TxOptions" rel="noopener"><code>TxOptions</code></a>, and <a href="https://go.dev/src/database/sql/ctxutil.go" rel="noopener"><code>ctxDriverBegin</code></a>. The workflow and the deferred rollback are from <a href="https://go.dev/doc/database/execute-transactions" rel="noopener">Executing transactions</a>. <code>defer</code> on panic is from the <a href="https://go.dev/ref/spec#Defer_statements" rel="noopener">Go specification</a>.</li>
+<li><a href="https://www.postgresql.org/docs/current/tutorial-transactions.html" rel="noopener">PostgreSQL tutorial: Transactions</a> and <a href="https://www.postgresql.org/docs/current/sql-set-transaction.html" rel="noopener">SET TRANSACTION</a>.</li>
+<li><a href="https://firebase.google.com/docs/firestore/manage-data/transactions" rel="noopener">Firestore transactions and batched writes</a>, the <a href="https://docs.cloud.google.com/firestore/docs/reference/rest/v1/TransactionOptions" rel="noopener">TransactionOptions</a> reference, and the Go client&#x27;s <a href="https://github.com/googleapis/google-cloud-go/blob/main/firestore/transaction.go" rel="noopener"><code>RunTransaction</code></a> and <a href="https://pkg.go.dev/cloud.google.com/go/firestore#ReadOnly" rel="noopener"><code>ReadOnly</code></a>.</li>
+<li><a href="https://pkg.go.dev/github.com/jackc/pgx/v5#BeginFunc" rel="noopener">pgx <code>BeginFunc</code></a> and <a href="https://github.com/jackc/pgx/blob/master/tx.go" rel="noopener"><code>beginFuncExec</code></a>. <a href="https://gorm.io/docs/transactions.html" rel="noopener">GORM transactions</a> and <a href="https://github.com/go-gorm/gorm/blob/master/finisher_api.go" rel="noopener"><code>DB.Transaction</code></a>.</li>
+<li><a href="https://github.com/dal-go/dalgo" rel="noopener">dal-go/dalgo</a> v0.104.3: <a href="https://github.com/dal-go/dalgo/blob/v0.104.3/dal/transaction.go" rel="noopener"><code>dal/transaction.go</code></a>, <a href="https://github.com/dal-go/dalgo/blob/v0.104.3/dal/db_new.go" rel="noopener"><code>dal/db_new.go</code></a>, <a href="https://github.com/dal-go/dalgo/blob/v0.104.3/dal/errors.go" rel="noopener"><code>dal/errors.go</code></a>, and <a href="https://github.com/dal-go/dalgo/tree/v0.104.3/adapters/dalgo2memory" rel="noopener"><code>adapters/dalgo2memory</code></a>. License: <a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT</a>.</li>
+<li><a href="https://github.com/dal-go/dalgo2sql/blob/v0.32.9/database.go" rel="noopener">dalgo2sql v0.32.9</a> and <a href="https://github.com/dal-go/dalgo2firestore/blob/v0.11.5/transaction.go" rel="noopener">dalgo2firestore v0.11.5</a>.</li>
+<li><a href="https://en.wikipedia.org/wiki/ACID" rel="noopener">Wikipedia: ACID</a>.</li>
+</ul>
+  </div>
+  <aside class="article-related"><h2>More articles</h2><ul><li><a href="/articles/dalgo-vs-sqlc/">DALgo vs sqlc vs ent vs bun: choosing a Go data layer</a></li>
+<li><a href="/articles/test-go-without-database-mocks/">Testing Go code without a database: in-memory adapter vs a golang mock database</a></li>
+<li><a href="/articles/typescript-database-abstraction/">Database abstraction layer for TypeScript: @dalgo/core</a></li>
+<li><a href="/articles/go-orm-comparison-2026/">Go ORM and data-access libraries compared (2026)</a></li>
+<li><a href="/articles/switch-postgres-to-firestore/">Switching between PostgreSQL and Firestore in Go without rewriting business code</a></li>
+<li><a href="/articles/go-firestore-tutorial/">Firestore in Go: CRUD and transactions with DALgo</a></li>
+<li><a href="/articles/dalgo-vs-gorm/">DALgo vs GORM: a gorm alternative</a></li>
+<li><a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go: what it is and when you need one</a></li>
+<li><a href="/articles/go-repository-pattern/">Repository pattern in Go with a swappable storage backend</a></li>
+<li><a href="/articles/why-use-dalgo/">Why use DALgo</a></li>
+<li><a href="/articles/when-to-use-dalgo/">When to use DALgo, and when not to</a></li></ul></aside>
+  <p class="article-source">Source file: <a href="https://github.com/dal-go/dalgo-io/blob/main/content/articles/go-database-transactions.md"><code>content/articles/go-database-transactions.md</code></a></p>
+</article>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Database transactions in Go: the closure pattern, read-only vs read-write","description":"Golang database transactions: the Go transaction closure, a read-only transaction in Go, and how a Go database client commits or rolls back.","datePublished":"2026-12-02","dateModified":"2026-12-02","inLanguage":"en","mainEntityOfPage":"https://dalgo.io/articles/go-database-transactions/","dependencies":"Go","author":{"@type":"Organization","name":"DALgo contributors","url":"https://dalgo.io/"},"publisher":{"@type":"Organization","name":"DALgo","url":"https://dalgo.io/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DALgo","item":"https://dalgo.io/"},{"@type":"ListItem","position":2,"name":"Articles","item":"https://dalgo.io/articles/"},{"@type":"ListItem","position":3,"name":"Database transactions in Go: the closure pattern, read-only vs read-write","item":"https://dalgo.io/articles/go-database-transactions/"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is a golang database transaction?","acceptedAnswer":{"@type":"Answer","text":"A golang database transaction is a group of reads and writes that commit together or roll back together. With database/sql the caller holds a *sql.Tx and calls Commit or Rollback. With DALgo the caller passes a function to RunReadwriteTransaction or RunReadonlyTransaction, and the adapter commits or rolls back from the error that function returns."}},{"@type":"Question","name":"What is the Go transaction closure?","acceptedAnswer":{"@type":"Answer","text":"The go transaction closure is a function passed to a helper that commits when the function returns nil and rolls back when it returns an error. pgx BeginFunc, GORM db.Transaction, and DALgo RunReadwriteTransaction are that helper. database/sql leaves Commit and Rollback to the caller. The deferred Rollback beside a later Commit is the manual form of the same idea, and it also runs if the function panics before Commit."}},{"@type":"Question","name":"When should a Go transaction be read-only?","acceptedAnswer":{"@type":"Answer","text":"Use a read-only transaction when the work only reads and must not write. PostgreSQL's READ ONLY mode rejects the data-modifying commands its SET TRANSACTION page lists. Firestore's read-only mode cannot issue writes, and the Go client does not retry it the way it retries a conflicting read-write transaction. In DALgo, RunReadonlyTransaction passes a dal.ReadTransaction, which has no write methods, so a typed write does not compile."}},{"@type":"Question","name":"Does the same DALgo function run on every database?","acceptedAnswer":{"@type":"Answer","text":"It runs on adapters that implement the method. RenameUser ran on dalgo2memory with SingleWriterProfile and FirestoreProfile. dalgo2sql and dalgo2firestore implement both transaction methods, with the commit, rollback, and retry rules above. An adapter that cannot run a transaction returns an error such as dal.ErrNotSupported instead. The adapter matrix is the list."}}]}</script>
+</main>
+
+
+<footer class="AppFooter">
+  <div class="container AppFooter-inner">
+    <ul role="list">
+      <li>&copy; <span id="year">2026</span> DALgo contributors</li>
+      <li><a href="/">DALgo</a></li>
+      <li><a href="/articles/">Articles</a></li>
+      <li><a href="/tugql/">TugQL</a></li>
+      <li><a href="https://github.com/dal-go/dalgo" rel="noopener">Core repo</a></li>
+      <li><a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT License</a></li>
+      <li><a href="/privacy/">Privacy</a></li>
+    </ul>
+    <span class="AppFooter-tag">Open-source documentation site. No accounts, no advertising.</span>
+  </div>
+<nav class="topic-footer container" data-topic-footer aria-label="Documentation"><a href="/go/">DALgo for Go</a><a href="/typescript/">DALgo for TypeScript</a><a href="/quickstart/">Quick Start</a><a href="/adapters/">Adapters and runtime support</a><a href="/why/">Why DALgo</a><a href="/collections/">Typed collections</a><a href="/interfaces/">Interfaces</a><a href="/queries/">Queries and schema</a><a href="/film/">DALgo films</a><a href="/datatug/">DALgo and DataTug</a><a href="/about/tech-stack/">Technology behind DALgo</a><a href="/faq/">DALgo FAQ</a><a href="/articles/">Articles</a><a href="/tugql/">TugQL</a></nav></footer>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+<div class="site-feedback"><button type="button" data-feedback-launcher aria-haspopup="dialog" hidden><svg class="feedback-mark" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#d4ef83"/><path d="M18 46 46 18M20 18h26v26" fill="none" stroke="#202c2a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>Suggest an improvement</button></div>
+<script id="site-feedback-widget" src="https://improveit.now/widget.js" data-space="ao58m" data-app="53707531c1e1120447e7673109bb6538" data-lang="en" data-color="#0d63e9" data-launcher="hidden" defer></script>
+<script src="/feedback.js" defer></script>
+</body>
+</html>

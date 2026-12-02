@@ -134,7 +134,7 @@ Writes take a `dal.WriteSession`. A plain `dal.DB` is not one, so calling `SetBy
 - Keep side effects such as sending email out of the callback, because it can run again.
 - Return an error, like `ErrAlreadyDone`, to abandon the transaction without writing.
 
-`db.RunReadonlyTransaction` is the read-only form when the callback only reads.
+`db.RunReadonlyTransaction` is the read-only form when the callback only reads. [Database transactions in Go: the closure pattern, read-only vs read-write](/articles/go-database-transactions/) is the general pattern, including `database/sql` and the difference between the two calls.
 
 ## Test the same code without Firestore
 
