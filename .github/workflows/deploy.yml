@@ -25,7 +25,7 @@ jobs:
         run: python3 scripts/render_adapters.py --check
       - name: Verify feedback routing on static and generated pages
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 26
       - name: Verify saved and system theme preferences
@@ -85,7 +85,7 @@ jobs:
           sha256sum --check site.tar.gz.sha256
           mkdir release
           tar -xzf site.tar.gz -C release
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 26
       - name: Publish built artifact
