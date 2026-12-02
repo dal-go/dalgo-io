@@ -51,7 +51,12 @@
 <section class="section">
   <div class="container article-index">
     <div class="article-list">
-      <a class="Box article-card" href="/articles/dalgo-vs-sqlc/">
+      <a class="Box article-card" href="/articles/go-database-transactions/">
+        <time class="article-date" datetime="2026-12-02">2 December 2026</time>
+        <h2>Database transactions in Go: the closure pattern, read-only vs read-write</h2>
+        <p>DALgo runs a transaction as a closure on dal.DB. On the adapters this page reads, a nil error commits and any other error rolls back. Read-only and read-write are separate calls, and the same function runs on the in-memory adapter.</p>
+      </a>
+<a class="Box article-card" href="/articles/dalgo-vs-sqlc/">
         <time class="article-date" datetime="2026-12-01">1 December 2026</time>
         <h2>DALgo vs sqlc vs ent vs bun: choosing a Go data layer</h2>
         <p>sqlc generates type-safe Go from SQL, ent generates an entity client from a Go schema, and bun is a SQL-first ORM with a query builder. DALgo is a database abstraction layer with adapters for SQL and for other stores. This page compares what you write, code generation, databases, transactions, tests, and TypeScript.</p>

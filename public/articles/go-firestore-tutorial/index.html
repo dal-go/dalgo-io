@@ -169,7 +169,7 @@ func Missing(err error) bool {
 <li>Keep side effects such as sending email out of the callback, because it can run again.</li>
 <li>Return an error, like <code>ErrAlreadyDone</code>, to abandon the transaction without writing.</li>
 </ul>
-<p><code>db.RunReadonlyTransaction</code> is the read-only form when the callback only reads.</p>
+<p><code>db.RunReadonlyTransaction</code> is the read-only form when the callback only reads. <a href="/articles/go-database-transactions/">Database transactions in Go: the closure pattern, read-only vs read-write</a> is the general pattern, including <code>database/sql</code> and the difference between the two calls.</p>
 <h2 id="test-the-same-code-without-firestore">Test the same code without Firestore</h2>
 <p>The functions take a <code>dal.DB</code>, not a <code>*firestore.Client</code>, so a unit test can hand them DALgo&#x27;s in-memory adapter. <code>dalgo2memory.FirestoreProfile()</code> makes that stand-in follow Firestore&#x27;s transaction rules; it is part of the core module, so the test needs no emulator, network or credentials.</p>
 <div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>package tasks
@@ -234,7 +234,8 @@ func TestTasksOnFirestoreProfile(t *testing.T) {
 <li>Google: <a href="https://firebase.google.com/docs/firestore/manage-data/add-data" rel="noopener">Add data to Cloud Firestore</a>, <a href="https://firebase.google.com/docs/firestore/manage-data/transactions" rel="noopener">Transactions and batched writes</a>, <a href="https://firebase.google.com/docs/emulator-suite/connect_firestore" rel="noopener">Connect your app to the Cloud Firestore Emulator</a>.</li>
 </ul>
   </div>
-  <aside class="article-related"><h2>More articles</h2><ul><li><a href="/articles/dalgo-vs-sqlc/">DALgo vs sqlc vs ent vs bun: choosing a Go data layer</a></li>
+  <aside class="article-related"><h2>More articles</h2><ul><li><a href="/articles/go-database-transactions/">Database transactions in Go: the closure pattern, read-only vs read-write</a></li>
+<li><a href="/articles/dalgo-vs-sqlc/">DALgo vs sqlc vs ent vs bun: choosing a Go data layer</a></li>
 <li><a href="/articles/test-go-without-database-mocks/">Testing Go code without a database: in-memory adapter vs a golang mock database</a></li>
 <li><a href="/articles/typescript-database-abstraction/">Database abstraction layer for TypeScript: @dalgo/core</a></li>
 <li><a href="/articles/go-orm-comparison-2026/">Go ORM and data-access libraries compared (2026)</a></li>
