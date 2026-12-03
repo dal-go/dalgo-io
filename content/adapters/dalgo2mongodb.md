@@ -115,7 +115,7 @@ func ReadProducts(ctx context.Context, uri string) error {
 
 Choose dalgo2mongodb when the data already lives in [MongoDB](https://www.mongodb.com/docs/manual/) and the Go code needs to read it through `dal.DB` — point reads and the bounded structured queries above — with the official Go driver. The same `Get`, `Exists`, `GetMulti`, and `ExecuteQueryToRecordsReader` calls can run against this adapter. Writes need a different store; this module will not insert, update, or delete.
 
-Choose [dalgo2sqlite](/adapters/dalgo2sqlite/) when the database should live in-process as a SQLite file or an in-memory SQL engine, including when you need writes, schema, and DDL. Choose [dalgo2postgres](https://github.com/dal-go/dalgo2postgres) when the service needs a networked PostgreSQL server and SQL writes. [Switching between PostgreSQL and Firestore in Go](/articles/switch-postgres-to-firestore/) shows that constructor and what still differs when the same records move to Firestore. Choose [dalgo2firestore](https://github.com/dal-go/dalgo2firestore) when the product is a Cloud Firestore document store; [Firestore in Go: CRUD and transactions with DALgo](/articles/go-firestore-tutorial/) is that walkthrough.
+Choose [dalgo2sqlite](/adapters/dalgo2sqlite/) when the database should live in-process as a SQLite file or an in-memory SQL engine, including when you need writes, schema, and DDL. Choose [PostgreSQL in Go with DALgo: the dalgo2postgres adapter](/adapters/dalgo2postgres/) ([`dalgo2postgres`](https://github.com/dal-go/dalgo2postgres)) when the service needs a networked PostgreSQL server and SQL writes. [Switching between PostgreSQL and Firestore in Go](/articles/switch-postgres-to-firestore/) shows that constructor and what still differs when the same records move to Firestore. Choose [dalgo2firestore](https://github.com/dal-go/dalgo2firestore) when the product is a Cloud Firestore document store; [Firestore in Go: CRUD and transactions with DALgo](/articles/go-firestore-tutorial/) is that walkthrough.
 
 DALgo does not hide every engine difference. The limits above are part of this adapter, not a generic MongoDB client. [When to use DALgo, and when not to](/articles/when-to-use-dalgo/) is the wider limit list.
 
@@ -139,7 +139,7 @@ Call `dalgo2mongodb.NewDB(ctx, uri)`. The URI must select a database, as `mongod
 
 ### When should I use this adapter instead of SQLite, PostgreSQL, or Firestore?
 
-Use dalgo2mongodb when you need to read an existing MongoDB database through `dal.DB`. Use [dalgo2sqlite](/adapters/dalgo2sqlite/) for an in-process SQLite file or memory database, including writes and schema. Use dalgo2postgres for a PostgreSQL server, and dalgo2firestore when the product is Cloud Firestore. Write operations belong on those other adapters, not on this one.
+Use dalgo2mongodb when you need to read an existing MongoDB database through `dal.DB`. Use [dalgo2sqlite](/adapters/dalgo2sqlite/) for an in-process SQLite file or memory database, including writes and schema. Use [dalgo2postgres](/adapters/dalgo2postgres/) for a PostgreSQL server, and dalgo2firestore when the product is Cloud Firestore. Write operations belong on those other adapters, not on this one.
 
 ## Sources
 

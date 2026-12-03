@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<script src="/theme.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>PostgreSQL in Go with DALgo: the dalgo2postgres adapter — DALgo</title>
+<meta name="description" content="Golang PostgreSQL with DALgo: dalgo2postgres opens a Postgres DSN in Go and gives records, queries, transactions, and schema through dal.DB." />
+<link rel="canonical" href="https://dalgo.io/adapters/dalgo2postgres/" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
+<meta property="og:title" content="PostgreSQL in Go with DALgo: the dalgo2postgres adapter — DALgo" />
+<meta property="og:description" content="Golang PostgreSQL with DALgo: dalgo2postgres opens a Postgres DSN in Go and gives records, queries, transactions, and schema through dal.DB." />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://dalgo.io/adapters/dalgo2postgres/" />
+<meta property="article:published_time" content="2026-12-03" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%230d1117'/><text x='50%25' y='52%25' text-anchor='middle' dominant-baseline='middle' font-family='ui-monospace,monospace' font-size='28' font-weight='700' fill='%232f81f7'>d/</text></svg>" />
+<link rel="stylesheet" href="/styles.css" />
+<script src="/analytics.js" defer></script>
+<link rel="stylesheet" href="/theme.css" />
+<script src="/site.js" defer></script>
+</head>
+<body>
+
+<header class="AppHeader" role="banner">
+  <div class="AppHeader-inner">
+    <a class="AppHeader-brand" href="/" aria-label="DALgo home">
+      <span class="AppHeader-brand-mark" aria-hidden="true">
+        <span class="brand-dal">DAL</span><span class="brand-go">go</span>
+      </span>
+    </a>
+
+
+
+    <nav class="AppHeader-nav" aria-label="Documentation"><a href="/go/">Go</a><a href="/typescript/">TypeScript</a><a href="/adapters/">Adapters</a><a href="/quickstart/">Quick Start</a></nav>
+
+    <div class="AppHeader-actions"><label class="theme-control" data-theme-control hidden><span aria-hidden="true">◐</span><select data-theme-switch aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+
+    </div>
+  </div>
+</header>
+
+<main id="top">
+<article class="article">
+  <header class="article-header">
+    <p class="article-kicker"><a href="/adapters/">Adapters</a></p>
+    <h1>PostgreSQL in Go with DALgo: the dalgo2postgres adapter</h1>
+    <p class="article-meta"><time datetime="2026-12-03">3 December 2026</time></p>
+    <p class="article-standfirst">dalgo2postgres is the PostgreSQL-specific DALgo driver for Go. It opens a server with pgx, wraps dalgo2sql to provide dal.DB, forces the postgres query dialect, and adds PostgreSQL schema introspection, DDL, and concurrent connections.</p>
+  </header>
+  <nav class="Box toc" aria-label="On this page"><strong>On this page</strong><ol><li><a href="#what-dalgo2postgres-is">What dalgo2postgres is</a></li>
+<li><a href="#the-postgresql-driver-pgx">The PostgreSQL driver: pgx</a></li>
+<li><a href="#install-and-constructors">Install and constructors</a></li>
+<li><a href="#how-structured-queries-are-compiled">How structured queries are compiled</a></li>
+<li><a href="#schema-ddl-and-transactions">Schema, DDL, and transactions</a></li>
+<li><a href="#a-short-crud-example">A short CRUD example</a></li>
+<li><a href="#when-to-choose-postgresql">When to choose PostgreSQL</a></li>
+<li><a href="#capability-summary">Capability summary</a></li>
+<li><a href="#faq">FAQ</a></li>
+<li><a href="#sources">Sources</a></li></ol></nav>
+  <div class="article-prose">
+<p><a href="/">DALgo</a> is an <a href="https://github.com/dal-go/dalgo" rel="noopener">open-source</a> database abstraction layer for <a href="https://go.dev/" rel="noopener">Go</a> and TypeScript; the Go module is <a href="https://github.com/dal-go/dalgo" rel="noopener"><code>github.com/dal-go/dalgo</code></a>. A DAL, short for <a href="/articles/go-database-abstraction-layer/">database abstraction layer</a>, is a library that sits between application code and a database so the program can store and load records without calling one vendor&#x27;s client; <a href="https://en.wikipedia.org/wiki/Database_abstraction_layer" rel="noopener">Wikipedia</a> uses the same name. An adapter, or driver in this module&#x27;s own wording, is the package that implements that interface for one kind of store. <a href="https://www.postgresql.org/docs/" rel="noopener">PostgreSQL</a> is a relational database server that stores rows in tables. <a href="https://en.wikipedia.org/wiki/SQL" rel="noopener">SQL</a>, short for Structured Query Language, is the language relational databases use for queries. A DSN, short for data source name, is the connection string the driver opens. <a href="https://github.com/dal-go/dalgo2postgres" rel="noopener"><code>dalgo2postgres</code></a> is the <a href="https://github.com/dal-go/dalgo2postgres/blob/main/LICENSE" rel="noopener">MIT-licensed</a> PostgreSQL adapter for DALgo: it opens that server and returns a <a href="https://pkg.go.dev/github.com/dal-go/dalgo/dal#DB" rel="noopener"><code>dal.DB</code></a>. <a href="https://en.wikipedia.org/wiki/Create,_read,_update_and_delete" rel="noopener">CRUD</a>, short for create, read, update, and delete, names the four record operations on that handle. <a href="https://en.wikipedia.org/wiki/Data_definition_language" rel="noopener">DDL</a>, short for data definition language, is the SQL that creates, alters, and drops tables and indexes. An <a href="https://en.wikipedia.org/wiki/Object%E2%80%93relational_mapping" rel="noopener">ORM</a>, short for object-relational mapping, is a library that turns language objects into rows of a relational database and back.</p>
+<p>This page is the reference for the Go module <a href="https://github.com/dal-go/dalgo2postgres" rel="noopener"><code>github.com/dal-go/dalgo2postgres</code></a>, a golang database client for PostgreSQL and a golang DAO that stores records through <code>dal.DB</code>. A DAO, short for data access object, is the small type that loads and stores one kind of record. The <a href="/adapters/">adapter matrix</a> lists what the PostgreSQL row implements. <a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go</a> defines this layer and shows an opener for this adapter. <a href="/articles/go-repository-pattern/">Repository pattern in Go</a> puts a smaller interface in front of <code>dal.DB</code>. <a href="/articles/go-database-transactions/">Database transactions in Go</a> is the read-only and read-write closure. <a href="/articles/switch-postgres-to-firestore/">Switching between PostgreSQL and Firestore in Go</a> runs the same record calls on PostgreSQL and on Firestore. <a href="/adapters/dalgo2sqlite/">SQLite in Go with DALgo: the dalgo2sqlite adapter</a> is the in-process SQL adapter. A read-only MongoDB option is <a href="/adapters/dalgo2mongodb/">MongoDB in Go with DALgo: the dalgo2mongodb adapter</a>. <a href="/articles/dalgo-vs-gorm/">DALgo vs GORM</a> is the head-to-head with GORM. A broader survey of Go data-access libraries is in <a href="/articles/go-orm-comparison-2026/">Go ORM and data-access libraries compared (2026)</a>. The <a href="/quickstart/">quickstart</a> and the <a href="/faq/">FAQ</a> are the shorter product pages.</p>
+<h2 id="what-dalgo2postgres-is">What dalgo2postgres is</h2>
+<p>The module README calls dalgo2postgres a PostgreSQL-specific DALgo driver. It wraps <a href="https://github.com/dal-go/dalgo2sql" rel="noopener"><code>github.com/dal-go/dalgo2sql</code></a> to provide the <code>dal.DB</code> surface — transactions, a recordset reader, and Get, Set, Insert, and Delete — and adds PostgreSQL-native implementations of:</p>
+<ul>
+<li>structured queries, compiled by dalgo2sql&#x27;s typed PostgreSQL compiler, with every value bound and every name quoted</li>
+<li><a href="https://pkg.go.dev/github.com/dal-go/dalgo/dbschema" rel="noopener"><code>dbschema.SchemaReader</code></a> — schema introspection through <code>information_schema</code>, <code>pg_catalog</code>, and <code>pg_indexes</code></li>
+<li><a href="https://pkg.go.dev/github.com/dal-go/dalgo/dbschema" rel="noopener"><code>dbschema.SourceViewReader</code></a> — ordered view columns and normalized view-definition metadata for the configured schema</li>
+<li><a href="https://pkg.go.dev/github.com/dal-go/dalgo/dbschema" rel="noopener"><code>dbschema.NativeAccessReader</code></a> — the roles that can reach a table natively, with privileges, sources, and coverage</li>
+<li><a href="https://pkg.go.dev/github.com/dal-go/dalgo/ddl" rel="noopener"><code>ddl.SchemaModifier</code></a> and <a href="https://pkg.go.dev/github.com/dal-go/dalgo/ddl" rel="noopener"><code>ddl.Applier</code></a> — PostgreSQL <code>CREATE TABLE</code>, <code>CREATE INDEX</code>, <code>DROP TABLE</code>, and <code>ALTER TABLE</code></li>
+<li><a href="https://pkg.go.dev/github.com/dal-go/dalgo/dal" rel="noopener"><code>dal.ConcurrencyAware</code></a> — <code>SupportsConcurrentConnections()</code> returns true, because PostgreSQL accepts concurrent connections from multiple goroutines and processes</li>
+</ul>
+<p><code>*Database</code> embeds <code>dal.ConcurrencyAvailable</code> and satisfies <code>dal.DB</code>. Construct it with <code>NewDatabase</code> or <code>NewDatabaseWithOptions</code>, and close it when you are finished. <code>Close</code> closes the underlying <code>*sql.DB</code>.</p>
+<p>The facts on this page were checked against <a href="https://github.com/dal-go/dalgo2postgres/tree/v0.11.13" rel="noopener">dalgo2postgres v0.11.13</a> (commit <code>76b1df076077dff2cbbc1888b72325174dc2158d</code> on <code>main</code>), which depends on <a href="https://github.com/dal-go/dalgo/tree/9774060631dbd7ce7058f4126f7fb765aba0a491" rel="noopener">dalgo</a> <code>v0.104.3-0.20261201100404-9774060631db</code>, <a href="https://github.com/dal-go/dalgo2sql/tree/v0.32.9" rel="noopener">dalgo2sql v0.32.9</a>, <a href="https://github.com/dal-go/record/tree/a7001b3b931a632709c54222e51c49aaa1605991" rel="noopener">record</a> <code>v0.1.6-0.20261201094123-a7001b3b931a</code>, and <a href="https://github.com/jackc/pgx/tree/v5.10.0" rel="noopener">github.com/jackc/pgx/v5 v5.10.0</a>. A short create, read, update, and delete program compiled with <code>CGO_ENABLED=0</code> against those versions on 3 December 2026. <code>NewDatabase</code> pings the server at construction time, so that program was not executed against a live PostgreSQL instance.</p>
+<h2 id="the-postgresql-driver-pgx">The PostgreSQL driver: pgx</h2>
+<p>dalgo2postgres registers <a href="https://pkg.go.dev/github.com/jackc/pgx/v5/stdlib" rel="noopener"><code>github.com/jackc/pgx/v5/stdlib</code></a> and opens the database with <code>sql.Open(&quot;pgx&quot;, dsn)</code>. The <a href="https://github.com/jackc/pgx/blob/v5.10.0/README.md" rel="noopener">pgx v5.10.0 README</a> calls pgx a pure Go driver and toolkit for PostgreSQL, and says it includes an adapter for the standard <code>database/sql</code> interface. The dalgo2postgres package comment and README both state that this build uses <code>CGO_ENABLED=0</code>. Official PostgreSQL documentation is at <a href="https://www.postgresql.org/docs/" rel="noopener">postgresql.org/docs</a>. Connection strings are documented in the <a href="https://www.postgresql.org/docs/current/libpq-connect.html" rel="noopener">PostgreSQL libpq connection page</a>. The README&#x27;s minimal example uses a URL of the form <code>postgres://user:pass@localhost:5432/mydb?sslmode=disable</code>.</p>
+<h2 id="install-and-constructors">Install and constructors</h2>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">text</span><span class="codeblock-lang">Text</span></div><pre><code>go get github.com/dal-go/dalgo2postgres</code></pre></div>
+<p><code>NewDatabase(dsn)</code> opens the server with pgx, pings so a bad DSN or a server that cannot be reached fails at construction time, wraps the <code>*sql.DB</code> with <code>dalgo2sql.NewDatabase</code>, and returns a <code>*Database</code>. A failure to open or reach the server is a <code>*dalgo2postgres.ConnectionError</code>. Optional <code>Option</code> values choose the schema the schema reader inspects (<code>WithSchema</code>, default <code>&quot;public&quot;</code>) and how names are matched and written (<code>WithIdentifierMode</code>).</p>
+<p><code>NewDatabaseWithOptions(dsn, schema, opts)</code> is the same path with a <code>dal.Schema</code> and <code>dalgo2sql.DbOptions</code>. Use it when you need per-collection recordset options. The README says those options are required for Insert, Get, and Delete with <code>map[string]any</code> data. The listing below registers the <code>users</code> recordset the same way, with <code>id</code> as the primary-key column.</p>
+<p>Three fields of <code>opts</code> are replaced whatever the caller set: <code>Placeholder</code> is always <code>dalgo2sql.PlaceholderDollar</code> (<code>$1</code>, <code>$2</code>, …), <code>StructuredQueryDialect</code> is always <code>&quot;postgres&quot;</code>, and <code>IdentifierCase</code> is the mode resolved below. <code>IsAlreadyExists</code> is set to <code>dalgo2postgres.IsAlreadyExists</code> only when the caller leaves it nil. That hook reports a <code>*pgconn.PgError</code> whose SQLSTATE is <code>23505</code> (<code>unique_violation</code>), which the <a href="https://www.postgresql.org/docs/current/errcodes-appendix.html" rel="noopener">PostgreSQL error-codes appendix</a> lists as a unique-constraint violation, so an insert of an existing key matches <code>record.IsAlreadyExists</code>.</p>
+<p><code>IdentifierFoldLower</code> is the default. It lower-cases every name before quoting it, which is also what this package&#x27;s DDL stores, so <code>Name</code> and <code>name</code> are the same column on a database this package created. <code>WithIdentifierMode</code> set to <code>IdentifierExact</code>, or <code>DbOptions.IdentifierCase</code> set to <code>IdentifierCaseExact</code>, writes names as spelled, inside quotes, for databases whose tables were created with mixed-case names. Giving both spellings with different modes is an error, returned before the constructor connects. The README says not to put a field mask or an access check on a folding handle unless the names it compares are folded first.</p>
+<h2 id="how-structured-queries-are-compiled">How structured queries are compiled</h2>
+<p>Structured queries are compiled by <a href="https://github.com/dal-go/dalgo2sql" rel="noopener">dalgo2sql</a>&#x27;s typed PostgreSQL compiler, not by a second query engine inside dalgo2postgres. <code>NewDatabase</code> and <code>NewDatabaseWithOptions</code> force <code>DbOptions.StructuredQueryDialect</code> to <code>&quot;postgres&quot;</code> whatever the caller passes, including the empty string, <code>&quot;sqlite&quot;</code>, and <code>&quot;mysql&quot;</code>. With that dialect, filtering, ordering, grouping, aggregation, and joins run on the server. Every constant is a bound argument and every name is double-quoted. The legacy text emitter, which writes values into the SQL text, is not reachable through these constructors.</p>
+<p>A caller&#x27;s own compiler is refused. <code>DbOptions.NativeStructuredQueryCompiler</code>, <code>NativeJoinEligibility</code>, and <code>NativeJoinHintTranslator</code> make the constructor return an error before it connects. The package comment says the database would otherwise declare the dialect&#x27;s capabilities and then send the statement to a compiler that promised neither the bound arguments nor the quoted names.</p>
+<p><code>*Database</code> declares what the dialect runs on the server (<code>dal.QueryCapabilitiesProvider</code>, <code>dal.NativeJoinProvider</code>, and <code>dal.JoinFieldsProvider</code>). The README&#x27;s server list is filters, <code>ORDER BY</code>, <code>LIMIT</code>, <code>OFFSET</code>, <code>GROUP BY</code> and <code>HAVING</code> with <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code>, and <code>MAX</code>, arithmetic, select-all with exclusions, and joins whose <code>ON</code> pair has the same type category. A query with a subquery is read by DALgo&#x27;s own engine over plain statements. <code>FIRST</code> and <code>LAST</code> are refused. A derived source is refused. The <a href="https://github.com/dal-go/dalgo2postgres" rel="noopener">dalgo2postgres README</a> is the list of those limits, each pinned by a test in that module.</p>
+<p>Key reads and writes (<code>Get</code>, <code>Exists</code>, <code>Set</code>, <code>Insert</code>, <code>Update</code>, <code>Delete</code>, and their multi forms) are a separate path. They accept a plain identifier of at most 63 bytes, written unquoted, so PostgreSQL folds it to lower case. Any other name is refused with an error that matches <code>dalgo2sql.ErrUnsafeName</code> before a statement is sent. A recordset for a key read is found only under the collection name exactly as the key spells it, with no folding.</p>
+<h2 id="schema-ddl-and-transactions">Schema, DDL, and transactions</h2>
+<p><code>*Database</code> implements <code>dbschema.SchemaReader</code>. <code>ListCollections</code>, <code>DescribeCollection</code>, <code>ListIndexes</code>, <code>ListConstraints</code>, and <code>ListReferrers</code> read one PostgreSQL schema, the configured one (<code>WithSchema</code>, default <code>&quot;public&quot;</code>), through <code>information_schema</code>, <code>pg_catalog</code>, and <code>pg_indexes</code>. <code>ListSchemas</code>, <code>ListSchemaCollections</code>, and <code>ListSchemaViews</code> are methods of this adapter. <code>ListViews</code> lists views and materialized views. <code>ListSourceViews</code> implements <code>dbschema.SourceViewReader</code>: ordered column names and PostgreSQL&#x27;s normalized <code>pg_get_viewdef</code> text, as metadata, without executing the view SQL. <code>ReadNativeAccess</code> implements <code>dbschema.NativeAccessReader</code> for PostgreSQL 13 and later. The README says an older server answers a <code>*dbschema.NotSupportedError</code>, and that the result is an inventory of roles and privileges, not an authorization decision. <code>RunReadonlySchemaTransaction</code> runs schema reads on one read-only transaction.</p>
+<p><code>*Database</code> also implements <code>ddl.SchemaModifier</code>, and <code>postgresAlterApplier</code> implements <code>ddl.Applier</code> for one <code>AlterCollection</code> call. <code>CreateCollection</code> issues <code>CREATE TABLE</code> and any <code>CREATE INDEX</code> from the collection definition, inside one transaction. <code>DropCollection</code> issues <code>DROP TABLE</code>. <code>AlterCollection</code> applies add, drop, rename, and modify operations, including <code>CREATE INDEX</code> and <code>DROP INDEX</code>, and a column type change is <code>ALTER TABLE … ALTER COLUMN … TYPE</code>. <code>SupportsTransactionalDDL()</code> returns true. Names that are not plain identifiers, or that are longer than 63 bytes after lower-casing, are refused with an error that matches <code>dalgo2sql.ErrUnsafeName</code> before the transaction begins. Application code can call <a href="https://pkg.go.dev/github.com/dal-go/dalgo/ddl" rel="noopener"><code>ddl.CreateCollection</code></a> with a <code>dal.DB</code> that implements <code>SchemaModifier</code>, which is how the example&#x27;s <code>EnsureUsersTable</code> helper works. On a handle that is not a schema modifier, that helper returns a <code>*dbschema.NotSupportedError</code>.</p>
+<p>Transactions use the same callback workers as the rest of DALgo. <code>RunReadonlyTransaction</code> and <code>RunReadwriteTransaction</code> on <code>*Database</code> call the embedded <code>dal.DB</code>. The constructors assign that field to <code>dal.NewDB</code> wrapped around the dalgo2sql backend, so a read-write callback&#x27;s writes run DALgo&#x27;s validation and before-save hooks before the adapter sees them. At <a href="https://github.com/dal-go/dalgo2sql/blob/v0.32.9/database.go" rel="noopener">dalgo2sql v0.32.9</a>, <code>RunReadonlyTransaction</code> appends <code>TxWithReadonly</code> and begins a <code>database/sql</code> transaction with <code>ReadOnly</code> set, unless a previous begin on that handle failed with <code>sql: driver does not support read-only transactions</code>, in which case it begins again with <code>ReadOnly</code> false. The callback still receives a <code>dal.ReadTransaction</code>, which has no write methods. <code>RunReadwriteTransaction</code> begins with an empty <code>sql.TxOptions</code>. If the options mark the transaction read-only, it returns an error and does not begin. <code>finishTransaction</code> commits when the callback returns no error, rolls back when it returns one, and rolls back a callback that panics or ends its goroutine with <code>runtime.Goexit</code>. The callback runs once. This path does not retry it. <a href="/articles/go-database-transactions/">Database transactions in Go</a> is that closure next to <code>database/sql</code>, pgx <code>BeginFunc</code>, and Firestore. PostgreSQL&#x27;s own transaction behaviour is the <a href="https://www.postgresql.org/docs/current/tutorial-transactions.html" rel="noopener">PostgreSQL tutorial</a>.</p>
+<p><code>Get</code> is available on <code>dal.DB</code> itself. <code>Set</code>, <code>Insert</code>, <code>Upsert</code>, <code>Delete</code>, and <code>Update</code> also exist on <code>*Database</code>, but <code>UpdateRecord</code> at the database level returns <code>dal.ErrNotImplementedYet</code>. The method comment says to use <code>Update</code> with an explicit key, or <code>UpdateRecord</code> inside <code>RunReadwriteTransaction</code>, where the transaction object supports it. A plain <code>dal.DB</code> is a read session, so <code>GetData</code> can take it directly. Writes take a <code>dal.WriteSession</code>, which a plain <code>dal.DB</code> is not, so <code>InsertWithID</code>, <code>SetByID</code>, <code>UpdateByID</code>, and <code>DeleteByID</code> run inside <code>RunReadwriteTransaction</code>.</p>
+<h2 id="a-short-crud-example">A short CRUD example</h2>
+<p>The listing below opens PostgreSQL through both constructors, creates a <code>users</code> table, and runs insert, get, set, update, and delete inside a read-write transaction, plus one read inside a read-only transaction. It compiled with <code>CGO_ENABLED=0</code> against dalgo2postgres v0.11.13 on 3 December 2026. It was not executed against a live server, because <code>NewDatabase</code> pings at construction time.</p>
+<p>DDL lower-cases quoted names, so the columns declared as <code>Name</code> and <code>Email</code> are stored as <code>name</code> and <code>email</code>. Key writes send the exported Go field names unquoted, and PostgreSQL folds those to the same lower-case identifiers. The README says typed clients round-trip because JSON unmarshalling is case-insensitive. A raw map of stored names shows the folded names.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>package store
+
+import (
+	"context"
+
+	"github.com/dal-go/dalgo/dal"
+	"github.com/dal-go/dalgo/dbschema"
+	"github.com/dal-go/dalgo/ddl"
+	"github.com/dal-go/dalgo2postgres"
+	"github.com/dal-go/dalgo2sql"
+	"github.com/dal-go/record"
+	"github.com/dal-go/record/update"
+)
+
+// User is stored in the users table. SQL adapters write the exported field names as column names.
+// The id is the record key, not a field of User.
+// dalgo2postgres DDL lower-cases quoted names, so Name and Email are stored as name and email.
+type User struct {
+	Name  string
+	Email string
+}
+
+func (User) CollectionName() string { return "users" }
+
+var Users = dal.CollectionOf[string, User]()
+
+// OpenPostgres opens PostgreSQL. NewDatabase is the minimal constructor.
+// The caller closes the returned database.
+func OpenPostgres(dsn string) (*dalgo2postgres.Database, error) {
+	return dalgo2postgres.NewDatabase(dsn)
+}
+
+// OpenPostgresWithRecordsets names the users primary key.
+// The README requires per-collection recordset options for Insert, Get, and
+// Delete with map[string]any data. This listing registers users the same way.
+// The caller closes the returned database.
+func OpenPostgresWithRecordsets(dsn string) (*dalgo2postgres.Database, error) {
+	return dalgo2postgres.NewDatabaseWithOptions(dsn, dal.NewSchema(nil, nil), dalgo2sql.DbOptions{
+		Recordsets: map[string]*dalgo2sql.Recordset{
+			"users": dalgo2sql.NewRecordset("users", dalgo2sql.Table, []dal.FieldRef{dal.Field("id")}),
+		},
+	})
+}
+
+func EnsureUsersTable(ctx context.Context, db dal.DB) error {
+	return ddl.CreateCollection(ctx, db, dbschema.CollectionDef{
+		Name: "users",
+		Fields: []dbschema.FieldDef{
+			{Name: "id", Type: dbschema.String, Nullable: false},
+			{Name: "Name", Type: dbschema.String, Nullable: false},
+			{Name: "Email", Type: dbschema.String, Nullable: false},
+		},
+		PrimaryKey: []dal.FieldName{"id"},
+	})
+}
+
+func CreateUser(ctx context.Context, db dal.DB, id string, user User) error {
+	return db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		_, err := Users.InsertWithID(ctx, tx, id, user)
+		return err
+	})
+}
+
+func LoadUser(ctx context.Context, db dal.DB, id string) (User, error) {
+	return Users.GetData(ctx, db, id)
+}
+
+func SaveUser(ctx context.Context, db dal.DB, id string, user User) error {
+	return db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		return Users.SetByID(ctx, tx, id, user)
+	})
+}
+
+func RenameUser(ctx context.Context, db dal.DB, id, name string) error {
+	return db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		return Users.UpdateByID(ctx, tx, id, []update.Update{update.ByFieldName("Name", name)})
+	})
+}
+
+func RemoveUser(ctx context.Context, db dal.DB, id string) error {
+	return db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		return Users.DeleteByID(ctx, tx, id)
+	})
+}
+
+func ReadOnlyLoad(ctx context.Context, db dal.DB, id string) (User, error) {
+	var user User
+	err := db.RunReadonlyTransaction(ctx, func(ctx context.Context, tx dal.ReadTransaction) error {
+		loaded, err := Users.GetData(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		user = loaded
+		return nil
+	})
+	if err != nil {
+		return User{}, err
+	}
+	return user, nil
+}
+
+func Missing(err error) bool {
+	return record.IsNotFound(err)
+}</code></pre></div>
+<h2 id="when-to-choose-postgresql">When to choose PostgreSQL</h2>
+<p>Choose PostgreSQL when the service needs a networked database server, concurrent writers, or PostgreSQL SQL. <code>SupportsConcurrentConnections()</code> is true on this adapter. <a href="/articles/switch-postgres-to-firestore/">Switching between PostgreSQL and Firestore in Go</a> shows this constructor and what still differs when the same records move to Firestore.</p>
+<p>Choose <a href="/adapters/dalgo2sqlite/">dalgo2sqlite</a> when the database should live in-process: a local application, an embedded store, or a test that wants a real SQL engine in a temporary file or in memory. That adapter reports a single writer. Choose <a href="https://github.com/dal-go/dalgo2firestore" rel="noopener">dalgo2firestore</a> when the product is a Cloud Firestore document store; <a href="/articles/go-firestore-tutorial/">Firestore in Go: CRUD and transactions with DALgo</a> is that walkthrough. A read-only MongoDB option is <a href="/adapters/dalgo2mongodb/">MongoDB in Go with DALgo: the dalgo2mongodb adapter</a>; that module reads through <code>dal.DB</code> and does not write.</p>
+<p>DALgo does not hide every engine difference. A refused name comes back as an error that matches <code>dalgo2sql.ErrUnsafeName</code>. Database-level <code>UpdateRecord</code> returns <code>dal.ErrNotImplementedYet</code>. A query the PostgreSQL compiler declines may run in DALgo&#x27;s engine, or it may be refused, as the README lists. <a href="/articles/when-to-use-dalgo/">When to use DALgo, and when not to</a> is the wider limit list.</p>
+<h2 id="capability-summary">Capability summary</h2>
+<p>The <a href="/adapters/#adapter-postgresql">adapter matrix</a> is the inventory. Its Go source inventory lists these capabilities as implemented: point-read, structured-query, native-sql, crud, transactions, and schema, with the limit &quot;Native PostgreSQL dialect and server semantics apply.&quot; The runtime table on that same row leaves Read, Write, Queries, Transactions, and Schema discovery unverified, because those cells have not been audited for the matrix&#x27;s runtime contract. This page does not add capabilities to that row. The TypeScript cell is absent. The inventory says no dedicated implementation was found in the audited DALgo organization, core, or monorepo, and that this is not a global nonexistence claim.</p>
+<h2 id="faq">FAQ</h2>
+<h3 id="what-is-dalgo2postgres">What is dalgo2postgres?</h3>
+<p>dalgo2postgres is the PostgreSQL-specific DALgo adapter for Go. It opens a PostgreSQL server with pgx, wraps dalgo2sql to implement <code>dal.DB</code>, forces the <code>postgres</code> structured-query dialect, and adds PostgreSQL schema introspection, DDL, and concurrent connections. The module is <a href="https://github.com/dal-go/dalgo2postgres" rel="noopener"><code>github.com/dal-go/dalgo2postgres</code></a>.</p>
+<h3 id="how-do-i-open-a-postgresql-database-with-dalgo">How do I open a PostgreSQL database with DALgo?</h3>
+<p>Call <code>dalgo2postgres.NewDatabase(dsn)</code> for a connection with no per-collection primary-key metadata. Call <code>NewDatabaseWithOptions(dsn, schema, dalgo2sql.DbOptions{Recordsets: ...})</code> when you need recordset options. The README requires them for Insert, Get, and Delete with <code>map[string]any</code> data. Both constructors ping the server and force the <code>postgres</code> dialect. Close the returned <code>*Database</code>.</p>
+<h3 id="does-dalgo2postgres-compile-structured-queries-on-the-server">Does dalgo2postgres compile structured queries on the server?</h3>
+<p>Yes, for the queries dalgo2sql&#x27;s typed PostgreSQL compiler accepts. Filtering, ordering, grouping, aggregation, and joins run on the server, with values bound and names quoted. The constructors force the dialect to <code>&quot;postgres&quot;</code> and refuse a native compiler override, so a structured query does not use the legacy text emitter. Subqueries are read by DALgo&#x27;s engine. The module README lists what is refused.</p>
+<h3 id="when-should-i-use-postgresql-instead-of-sqlite-or-firestore">When should I use PostgreSQL instead of SQLite or Firestore?</h3>
+<p>Use dalgo2postgres when the service needs a PostgreSQL server, concurrent writers, or PostgreSQL SQL. Use <a href="/adapters/dalgo2sqlite/">dalgo2sqlite</a> for an in-process SQLite file or memory database. Use dalgo2firestore when the product is Cloud Firestore. The same domain functions can sit on <code>dal.DB</code> in each case, with table DDL on the SQL adapters and a Firestore client lifecycle on Firestore.</p>
+<h2 id="sources">Sources</h2>
+<p>Public module documentation and source, checked on 3 December 2026.</p>
+<ul>
+<li><a href="https://github.com/dal-go/dalgo2postgres" rel="noopener">dal-go/dalgo2postgres</a> v0.11.13, commit <code>76b1df076077dff2cbbc1888b72325174dc2158d</code>, including <code>NewDatabase</code>, <code>NewDatabaseWithOptions</code>, <code>RunReadonlyTransaction</code>, <code>RunReadwriteTransaction</code>, <code>ListSourceViews</code>, <code>ReadNativeAccess</code>, schema and DDL types, and the <code>github.com/jackc/pgx/v5/stdlib</code> driver registration (<code>sql.Open(&quot;pgx&quot;, dsn)</code>, <code>CGO_ENABLED=0</code>). License: <a href="https://github.com/dal-go/dalgo2postgres/blob/main/LICENSE" rel="noopener">MIT</a>.</li>
+<li><a href="https://github.com/dal-go/dalgo" rel="noopener">dal-go/dalgo</a> commit <code>9774060631dbd7ce7058f4126f7fb765aba0a491</code> (the pseudo-version dalgo2postgres v0.11.13 requires), <a href="https://github.com/dal-go/dalgo2sql" rel="noopener">dal-go/dalgo2sql</a> v0.32.9 commit <code>39dfae44c06c518be9861c40d45ffb3ae848c8ef</code> (<code>RunReadonlyTransaction</code>, <code>RunReadwriteTransaction</code>, <code>finishTransaction</code>), <a href="https://github.com/dal-go/record" rel="noopener">dal-go/record</a> commit <code>a7001b3b931a632709c54222e51c49aaa1605991</code>. DALgo license: <a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT</a>.</li>
+<li><a href="https://github.com/jackc/pgx" rel="noopener">github.com/jackc/pgx</a> v5.10.0, commit <code>7293fb11125be0373a92f716683f2d494f6fd4b0</code>. The <a href="https://github.com/jackc/pgx/blob/v5.10.0/README.md" rel="noopener">v5.10.0 README</a> calls pgx a pure Go driver and toolkit for PostgreSQL and documents the <code>database/sql</code> adapter. This module imports <code>github.com/jackc/pgx/v5/stdlib</code>.</li>
+<li><a href="https://www.postgresql.org/docs/" rel="noopener">PostgreSQL documentation</a>, including <a href="https://www.postgresql.org/docs/current/libpq-connect.html" rel="noopener">connection strings</a>, the <a href="https://www.postgresql.org/docs/current/tutorial-transactions.html" rel="noopener">transaction tutorial</a>, and the <a href="https://www.postgresql.org/docs/current/errcodes-appendix.html" rel="noopener">error-codes appendix</a> (<code>23505</code>).</li>
+<li><a href="/adapters/">Adapter matrix</a> PostgreSQL row, and the dalgo2postgres README on the forced <code>&quot;postgres&quot;</code> dialect, quoted names, bound values, and the refused native-compiler fields.</li>
+</ul>
+  </div>
+  <aside class="article-related"><h2>More adapter pages</h2><ul><li><a href="/adapters/dalgo2sqlite/">SQLite in Go with DALgo: the dalgo2sqlite adapter</a></li>
+<li><a href="/adapters/dalgo2mongodb/">MongoDB in Go with DALgo: the dalgo2mongodb adapter</a></li></ul></aside>
+  <p class="article-source">Source file: <a href="https://github.com/dal-go/dalgo-io/blob/main/content/adapters/dalgo2postgres.md"><code>content/adapters/dalgo2postgres.md</code></a></p>
+</article>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"PostgreSQL in Go with DALgo: the dalgo2postgres adapter","description":"Golang PostgreSQL with DALgo: dalgo2postgres opens a Postgres DSN in Go and gives records, queries, transactions, and schema through dal.DB.","datePublished":"2026-12-03","dateModified":"2026-12-03","inLanguage":"en","mainEntityOfPage":"https://dalgo.io/adapters/dalgo2postgres/","dependencies":"Go","codeRepository":"https://github.com/dal-go/dalgo2postgres","author":{"@type":"Organization","name":"DALgo contributors","url":"https://dalgo.io/"},"publisher":{"@type":"Organization","name":"DALgo","url":"https://dalgo.io/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DALgo","item":"https://dalgo.io/"},{"@type":"ListItem","position":2,"name":"Adapters","item":"https://dalgo.io/adapters/"},{"@type":"ListItem","position":3,"name":"PostgreSQL in Go with DALgo: the dalgo2postgres adapter","item":"https://dalgo.io/adapters/dalgo2postgres/"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is dalgo2postgres?","acceptedAnswer":{"@type":"Answer","text":"dalgo2postgres is the PostgreSQL-specific DALgo adapter for Go. It opens a PostgreSQL server with pgx, wraps dalgo2sql to implement dal.DB, forces the postgres structured-query dialect, and adds PostgreSQL schema introspection, DDL, and concurrent connections. The module is github.com/dal-go/dalgo2postgres."}},{"@type":"Question","name":"How do I open a PostgreSQL database with DALgo?","acceptedAnswer":{"@type":"Answer","text":"Call dalgo2postgres.NewDatabase(dsn) for a connection with no per-collection primary-key metadata. Call NewDatabaseWithOptions(dsn, schema, dalgo2sql.DbOptions{Recordsets: ...}) when you need recordset options. The README requires them for Insert, Get, and Delete with map[string]any data. Both constructors ping the server and force the postgres dialect. Close the returned *Database."}},{"@type":"Question","name":"Does dalgo2postgres compile structured queries on the server?","acceptedAnswer":{"@type":"Answer","text":"Yes, for the queries dalgo2sql's typed PostgreSQL compiler accepts. Filtering, ordering, grouping, aggregation, and joins run on the server, with values bound and names quoted. The constructors force the dialect to \"postgres\" and refuse a native compiler override, so a structured query does not use the legacy text emitter. Subqueries are read by DALgo's engine. The module README lists what is refused."}},{"@type":"Question","name":"When should I use PostgreSQL instead of SQLite or Firestore?","acceptedAnswer":{"@type":"Answer","text":"Use dalgo2postgres when the service needs a PostgreSQL server, concurrent writers, or PostgreSQL SQL. Use dalgo2sqlite for an in-process SQLite file or memory database. Use dalgo2firestore when the product is Cloud Firestore. The same domain functions can sit on dal.DB in each case, with table DDL on the SQL adapters and a Firestore client lifecycle on Firestore."}}]}</script>
+</main>
+
+
+<footer class="AppFooter">
+  <div class="container AppFooter-inner">
+    <ul role="list">
+      <li>&copy; <span id="year">2026</span> DALgo contributors</li>
+      <li><a href="/">DALgo</a></li>
+      <li><a href="/articles/">Articles</a></li>
+      <li><a href="/tugql/">TugQL</a></li>
+      <li><a href="https://github.com/dal-go/dalgo" rel="noopener">Core repo</a></li>
+      <li><a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT License</a></li>
+      <li><a href="/privacy/">Privacy</a></li>
+    </ul>
+    <span class="AppFooter-tag">Open-source documentation site. No accounts, no advertising.</span>
+  </div>
+<nav class="topic-footer container" data-topic-footer aria-label="Documentation"><a href="/go/">DALgo for Go</a><a href="/typescript/">DALgo for TypeScript</a><a href="/quickstart/">Quick Start</a><a href="/adapters/">Adapters and runtime support</a><a href="/why/">Why DALgo</a><a href="/collections/">Typed collections</a><a href="/interfaces/">Interfaces</a><a href="/queries/">Queries and schema</a><a href="/film/">DALgo films</a><a href="/datatug/">DALgo and DataTug</a><a href="/about/tech-stack/">Technology behind DALgo</a><a href="/faq/">DALgo FAQ</a><a href="/articles/">Articles</a><a href="/tugql/">TugQL</a></nav></footer>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+<div class="site-feedback"><button type="button" data-feedback-launcher aria-haspopup="dialog" hidden><svg class="feedback-mark" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#d4ef83"/><path d="M18 46 46 18M20 18h26v26" fill="none" stroke="#202c2a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>Suggest an improvement</button></div>
+<script id="site-feedback-widget" src="https://improveit.now/widget.js" data-space="ao58m" data-app="53707531c1e1120447e7673109bb6538" data-lang="en" data-color="#0d63e9" data-launcher="hidden" defer></script>
+<script src="/feedback.js" defer></script>
+</body>
+</html>

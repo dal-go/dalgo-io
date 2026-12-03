@@ -36,7 +36,8 @@
       "id": "dalgo2postgres",
       "name": "dalgo2postgres",
       "url": "https://github.com/dal-go/dalgo2postgres",
-      "gopath": "github.com/dal-go/dalgo2postgres"
+      "gopath": "github.com/dal-go/dalgo2postgres",
+      "guide": "/adapters/dalgo2postgres/"
     },
     {
       "id": "dalgo2mysql",

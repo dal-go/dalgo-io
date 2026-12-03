@@ -161,7 +161,7 @@ A plain `dal.DB` is a read session, so `GetData` can take it directly. Writes ta
 
 Choose SQLite when the database should live in-process: a local application, a desktop or CLI tool, an embedded store, or a test that wants a real SQL engine in a temporary file or in memory. The [in-memory adapter](https://github.com/dal-go/dalgo/tree/main/adapters/dalgo2memory) in the core module is the lighter test double when you do not need SQL itself; `SingleWriterProfile()` is the profile that copies a single-writer store such as SQLite.
 
-Choose [dalgo2postgres](https://github.com/dal-go/dalgo2postgres) when the service needs a networked PostgreSQL server, concurrent writers, or PostgreSQL-specific SQL. [Switching between PostgreSQL and Firestore in Go](/articles/switch-postgres-to-firestore/) shows that constructor and what still differs when the same records move to Firestore. Choose [dalgo2firestore](https://github.com/dal-go/dalgo2firestore) when the product is a Cloud Firestore document store; [Firestore in Go: CRUD and transactions with DALgo](/articles/go-firestore-tutorial/) is that walkthrough.
+Choose [PostgreSQL in Go with DALgo: the dalgo2postgres adapter](/adapters/dalgo2postgres/) ([`dalgo2postgres`](https://github.com/dal-go/dalgo2postgres)) when the service needs a networked PostgreSQL server, concurrent writers, or PostgreSQL-specific SQL. [Switching between PostgreSQL and Firestore in Go](/articles/switch-postgres-to-firestore/) shows that constructor and what still differs when the same records move to Firestore. Choose [dalgo2firestore](https://github.com/dal-go/dalgo2firestore) when the product is a Cloud Firestore document store; [Firestore in Go: CRUD and transactions with DALgo](/articles/go-firestore-tutorial/) is that walkthrough.
 
 A read-only MongoDB option is the [MongoDB in Go with DALgo: the dalgo2mongodb adapter](/adapters/dalgo2mongodb/) page; that module reads through `dal.DB` and does not write.
 
@@ -187,7 +187,7 @@ Yes. `NewDatabase` and `NewDatabaseWithOptions` pass the path to `sql.Open("sqli
 
 ### When should I use SQLite instead of PostgreSQL or Firestore?
 
-Use SQLite when the store should be in-process: a local app, an embedded tool, or a test that wants a real SQL engine. Use dalgo2postgres when you need a PostgreSQL server, and dalgo2firestore when the product is Cloud Firestore. The same domain functions can sit on `dal.DB` in each case, with table DDL on the SQL adapters and a Firestore client lifecycle on Firestore.
+Use SQLite when the store should be in-process: a local app, an embedded tool, or a test that wants a real SQL engine. Use [dalgo2postgres](/adapters/dalgo2postgres/) when you need a PostgreSQL server, and dalgo2firestore when the product is Cloud Firestore. The same domain functions can sit on `dal.DB` in each case, with table DDL on the SQL adapters and a Firestore client lifecycle on Firestore.
 
 ## Sources
 
