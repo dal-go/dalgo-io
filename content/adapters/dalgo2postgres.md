@@ -41,7 +41,7 @@ go get github.com/dal-go/dalgo2postgres
 
 `NewDatabase(dsn)` opens the server with pgx, pings so a bad DSN or a server that cannot be reached fails at construction time, wraps the `*sql.DB` with `dalgo2sql.NewDatabase`, and returns a `*Database`. A failure to open or reach the server is a `*dalgo2postgres.ConnectionError`. Optional `Option` values choose the schema the schema reader inspects (`WithSchema`, default `"public"`) and how names are matched and written (`WithIdentifierMode`).
 
-`NewDatabaseWithOptions(dsn, schema, opts)` is the same path with a `dal.Schema` and `dalgo2sql.DbOptions`. Use it when you need per-collection recordset options. The README says those options are required for Insert, Get, and Delete with `map[string]any` data. The listing below registers the `users` recordset the same way, with `id` as the primary-key column.
+`NewDatabaseWithOptions(dsn, schema, opts)` is the same path with a `dal.Schema` and `dalgo2sql.DbOptions`. Use it to name each collection's primary-key columns. The README says those recordset options are required for Insert, Get, and Delete with `map[string]any` data. The primary-key list is what the check uses, and that check does not look at whether the record data is a map or a typed struct. An insert whose id is only in the key fails when the list is empty: dalgo2sql returns `primary key is not defined for recordset users: the ID of the record's key has no column to be written to`. Get returns an error that the primary key is not defined in that case. Delete uses the column `ID` when no recordset is declared, and refuses a declared recordset that names no primary key. The listing registers `users` with `id` as that column.
 
 Three fields of `opts` are replaced whatever the caller set: `Placeholder` is always `dalgo2sql.PlaceholderDollar` (`$1`, `$2`, …), `StructuredQueryDialect` is always `"postgres"`, and `IdentifierCase` is the mode resolved below. `IsAlreadyExists` is set to `dalgo2postgres.IsAlreadyExists` only when the caller leaves it nil. That hook reports a `*pgconn.PgError` whose SQLSTATE is `23505` (`unique_violation`), which the [PostgreSQL error-codes appendix](https://www.postgresql.org/docs/current/errcodes-appendix.html) lists as a unique-constraint violation, so an insert of an existing key matches `record.IsAlreadyExists`.
 
@@ -107,8 +107,11 @@ func OpenPostgres(dsn string) (*dalgo2postgres.Database, error) {
 }
 
 // OpenPostgresWithRecordsets names the users primary key.
-// The README requires per-collection recordset options for Insert, Get, and
-// Delete with map[string]any data. This listing registers users the same way.
+// Recordset options define that column. The README requires them for
+// Insert, Get, and Delete with map[string]any data. Insert and Get need
+// the same primary-key definition for a typed struct: without it, an insert
+// whose id is only in the key returns
+// "primary key is not defined for recordset users".
 // The caller closes the returned database.
 func OpenPostgresWithRecordsets(dsn string) (*dalgo2postgres.Database, error) {
 	return dalgo2postgres.NewDatabaseWithOptions(dsn, dal.NewSchema(nil, nil), dalgo2sql.DbOptions{
@@ -200,7 +203,7 @@ dalgo2postgres is the PostgreSQL-specific DALgo adapter for Go. It opens a Postg
 
 ### How do I open a PostgreSQL database with DALgo?
 
-Call `dalgo2postgres.NewDatabase(dsn)` for a connection with no per-collection primary-key metadata. Call `NewDatabaseWithOptions(dsn, schema, dalgo2sql.DbOptions{Recordsets: ...})` when you need recordset options. The README requires them for Insert, Get, and Delete with `map[string]any` data. Both constructors ping the server and force the `postgres` dialect. Close the returned `*Database`.
+Call `dalgo2postgres.NewDatabase(dsn)` when you do not pass per-collection primary-key columns. Call `NewDatabaseWithOptions(dsn, schema, dalgo2sql.DbOptions{Recordsets: ...})` to define those columns. The README requires them for Insert, Get, and Delete with `map[string]any` data. Insert and Get need that primary-key definition for a typed struct as well: without it, an insert whose id is only in the key returns `primary key is not defined for recordset users`. Both constructors ping the server and force the `postgres` dialect. Close the returned `*Database`.
 
 ### Does dalgo2postgres compile structured queries on the server?
 
