@@ -40,6 +40,9 @@
     <loc>https://dalgo.io/adapters/dalgo2mongodb/</loc>
   </url>
   <url>
+    <loc>https://dalgo.io/adapters/dalgo2postgres/</loc>
+  </url>
+  <url>
     <loc>https://dalgo.io/adapters/dalgo2sqlite/</loc>
   </url>
   <url>
