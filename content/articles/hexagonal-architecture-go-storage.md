@@ -72,7 +72,7 @@ Wiring belongs in `main`, which is the composition root:
 
 - `dalgo2memory.New` takes a profile. `SingleWriterProfile` selects a single-writer transaction bundle, which the comment compares to SQLite. `FirestoreProfile` selects Firestore's transaction bundle. A nil profile panics. `NewDB` is deprecated: it calls `New(FirestoreProfile())` so existing callers keep a default, and the comment says a platform-independent library should not imply one vendor's transaction semantics unless the call site names them.
 - [`dalgo2sqlite.NewDatabaseWithOptions`](https://github.com/dal-go/dalgo2sqlite) opens a SQLite file through `modernc.org/sqlite` and returns `*dalgo2sqlite.Database`. The recordset names the primary-key column. The caller closes the database. The [SQLite adapter page](/adapters/dalgo2sqlite/) is the reference, including how a table is created.
-- [`dalgo2postgres.NewDatabase`](https://github.com/dal-go/dalgo2postgres) opens a Postgres data-source name through `github.com/jackc/pgx/v5/stdlib` and returns `*dalgo2postgres.Database`. The constructor comment says it forces the structured-query dialect to `postgres`. The caller closes the database. The [PostgreSQL adapter page](/adapters/dalgo2postgres/) is the reference.
+- [`dalgo2postgres.NewDatabaseWithOptions`](https://github.com/dal-go/dalgo2postgres) opens a Postgres data-source name through `github.com/jackc/pgx/v5/stdlib` and returns `*dalgo2postgres.Database`. The recordset names the same primary-key column the SQLite opener uses, so the typed `Save` has a column for the key id. The constructor comment says it forces the structured-query dialect to `postgres`. The caller closes the database. The [PostgreSQL adapter page](/adapters/dalgo2postgres/) is the reference.
 - [`dalgo2firestore.NewDatabase`](https://github.com/dal-go/dalgo2firestore) wraps a `*firestore.Client` and returns `dal.DB`. An empty id or a nil client panics. The caller closes the client.
 
 `main` picks one of those, calls `notes.NewNoteStore`, and passes the `NoteStore` to the rest of the process. The notes package in the next section imports `dal` and `record`. It does not import an adapter. The [quick start](/quickstart/) is the shorter version of opening the in-memory adapter alone.
@@ -182,7 +182,11 @@ func openSQLite(path string) (*dalgo2sqlite.Database, error) {
 }
 
 func openPostgres(dsn string) (*dalgo2postgres.Database, error) {
-	return dalgo2postgres.NewDatabase(dsn)
+	return dalgo2postgres.NewDatabaseWithOptions(dsn, dal.NewSchema(nil, nil), dalgo2sql.DbOptions{
+		Recordsets: map[string]*dalgo2sql.Recordset{
+			"notes": dalgo2sql.NewRecordset("notes", dalgo2sql.Table, []dal.FieldRef{dal.Field("id")}),
+		},
+	})
 }
 
 func openFirestore(ctx context.Context, projectID string) (dal.DB, *firestore.Client, error) {

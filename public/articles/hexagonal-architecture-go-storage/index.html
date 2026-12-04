@@ -96,7 +96,7 @@
 <ul>
 <li><code>dalgo2memory.New</code> takes a profile. <code>SingleWriterProfile</code> selects a single-writer transaction bundle, which the comment compares to SQLite. <code>FirestoreProfile</code> selects Firestore&#x27;s transaction bundle. A nil profile panics. <code>NewDB</code> is deprecated: it calls <code>New(FirestoreProfile())</code> so existing callers keep a default, and the comment says a platform-independent library should not imply one vendor&#x27;s transaction semantics unless the call site names them.</li>
 <li><a href="https://github.com/dal-go/dalgo2sqlite" rel="noopener"><code>dalgo2sqlite.NewDatabaseWithOptions</code></a> opens a SQLite file through <code>modernc.org/sqlite</code> and returns <code>*dalgo2sqlite.Database</code>. The recordset names the primary-key column. The caller closes the database. The <a href="/adapters/dalgo2sqlite/">SQLite adapter page</a> is the reference, including how a table is created.</li>
-<li><a href="https://github.com/dal-go/dalgo2postgres" rel="noopener"><code>dalgo2postgres.NewDatabase</code></a> opens a Postgres data-source name through <code>github.com/jackc/pgx/v5/stdlib</code> and returns <code>*dalgo2postgres.Database</code>. The constructor comment says it forces the structured-query dialect to <code>postgres</code>. The caller closes the database. The <a href="/adapters/dalgo2postgres/">PostgreSQL adapter page</a> is the reference.</li>
+<li><a href="https://github.com/dal-go/dalgo2postgres" rel="noopener"><code>dalgo2postgres.NewDatabaseWithOptions</code></a> opens a Postgres data-source name through <code>github.com/jackc/pgx/v5/stdlib</code> and returns <code>*dalgo2postgres.Database</code>. The recordset names the same primary-key column the SQLite opener uses, so the typed <code>Save</code> has a column for the key id. The constructor comment says it forces the structured-query dialect to <code>postgres</code>. The caller closes the database. The <a href="/adapters/dalgo2postgres/">PostgreSQL adapter page</a> is the reference.</li>
 <li><a href="https://github.com/dal-go/dalgo2firestore" rel="noopener"><code>dalgo2firestore.NewDatabase</code></a> wraps a <code>*firestore.Client</code> and returns <code>dal.DB</code>. An empty id or a nil client panics. The caller closes the client.</li>
 </ul>
 <p><code>main</code> picks one of those, calls <code>notes.NewNoteStore</code>, and passes the <code>NoteStore</code> to the rest of the process. The notes package in the next section imports <code>dal</code> and <code>record</code>. It does not import an adapter. The <a href="/quickstart/">quick start</a> is the shorter version of opening the in-memory adapter alone.</p>
@@ -198,7 +198,11 @@ func openSQLite(path string) (*dalgo2sqlite.Database, error) {
 }
 
 func openPostgres(dsn string) (*dalgo2postgres.Database, error) {
-	return dalgo2postgres.NewDatabase(dsn)
+	return dalgo2postgres.NewDatabaseWithOptions(dsn, dal.NewSchema(nil, nil), dalgo2sql.DbOptions{
+		Recordsets: map[string]*dalgo2sql.Recordset{
+			"notes": dalgo2sql.NewRecordset("notes", dalgo2sql.Table, []dal.FieldRef{dal.Field("id")}),
+		},
+	})
 }
 
 func openFirestore(ctx context.Context, projectID string) (dal.DB, *firestore.Client, error) {
