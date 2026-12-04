@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<script src="/theme.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Hexagonal architecture in Go: storage as a port — DALgo</title>
+<meta name="description" content="Hexagonal architecture in Go: a storage port, DALgo adapters behind it, and why domain code does not import a database driver." />
+<link rel="canonical" href="https://dalgo.io/articles/hexagonal-architecture-go-storage/" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
+<meta property="og:title" content="Hexagonal architecture in Go: storage as a port — DALgo" />
+<meta property="og:description" content="Hexagonal architecture in Go: a storage port, DALgo adapters behind it, and why domain code does not import a database driver." />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://dalgo.io/articles/hexagonal-architecture-go-storage/" />
+<meta property="article:published_time" content="2026-12-04" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%230d1117'/><text x='50%25' y='52%25' text-anchor='middle' dominant-baseline='middle' font-family='ui-monospace,monospace' font-size='28' font-weight='700' fill='%232f81f7'>d/</text></svg>" />
+<link rel="stylesheet" href="/styles.css" />
+<script src="/analytics.js" defer></script>
+<link rel="stylesheet" href="/theme.css" />
+<script src="/site.js" defer></script>
+</head>
+<body>
+
+<header class="AppHeader" role="banner">
+  <div class="AppHeader-inner">
+    <a class="AppHeader-brand" href="/" aria-label="DALgo home">
+      <span class="AppHeader-brand-mark" aria-hidden="true">
+        <span class="brand-dal">DAL</span><span class="brand-go">go</span>
+      </span>
+    </a>
+
+
+
+    <nav class="AppHeader-nav" aria-label="Documentation"><a href="/go/">Go</a><a href="/typescript/">TypeScript</a><a href="/adapters/">Adapters</a><a href="/quickstart/">Quick Start</a></nav>
+
+    <div class="AppHeader-actions"><label class="theme-control" data-theme-control hidden><span aria-hidden="true">◐</span><select data-theme-switch aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+
+    </div>
+  </div>
+</header>
+
+<main id="top">
+<article class="article">
+  <header class="article-header">
+    <p class="article-kicker"><a href="/articles/">Articles</a></p>
+    <h1>Hexagonal architecture in Go: storage as a port</h1>
+    <p class="article-meta"><time datetime="2026-12-04">4 December 2026</time></p>
+    <p class="article-standfirst">Storage is a port in a Go service. The port can be a repository interface or dal.DB, and DALgo adapters are the implementations wired in main and swapped in tests.</p>
+  </header>
+  <nav class="Box toc" aria-label="On this page"><strong>On this page</strong><ol><li><a href="#what-cockburn-means-by-a-port-and-an-adapter">What Cockburn means by a port and an adapter</a></li>
+<li><a href="#why-the-domain-does-not-import-a-database-driver">Why the domain does not import a database driver</a></li>
+<li><a href="#two-ways-to-define-the-storage-port">Two ways to define the storage port</a></li>
+<li><a href="#driven-adapters-and-the-composition-root">Driven adapters and the composition root</a></li>
+<li><a href="#a-notes-port-a-transaction-and-main">A notes port, a transaction, and main</a></li>
+<li><a href="#testing-the-core-with-the-in-memory-adapter">Testing the core with the in-memory adapter</a></li>
+<li><a href="#transactions-across-the-port">Transactions across the port</a></li>
+<li><a href="#where-a-sql-library-still-fits">Where a SQL library still fits</a></li>
+<li><a href="#faq">FAQ</a></li>
+<li><a href="#sources">Sources</a></li></ol></nav>
+  <div class="article-prose">
+<p><a href="https://alistair.cockburn.us/hexagonal-architecture/" rel="noopener">Hexagonal architecture</a>, which Alistair Cockburn also calls ports and adapters, is a way of building an application so that users, programs, tests, and batch scripts can drive it, and so that it can be developed apart from its runtime devices and databases. A port is one purposeful conversation at the application boundary, expressed as an application programming interface (API) that any matching device can plug into. An adapter is the technology-specific code that turns that API into the signals one device uses, and turns the device&#x27;s signals back into the API. A <a href="/articles/go-database-abstraction-layer/">database abstraction layer</a> (DAL) is a library that sits between application code and a database so the program can store and load records without calling one vendor&#x27;s client; <a href="https://en.wikipedia.org/wiki/Database_abstraction_layer" rel="noopener">Wikipedia</a> uses the same name. <a href="/">DALgo</a> is an <a href="https://github.com/dal-go/dalgo" rel="noopener">open-source</a> DAL for <a href="https://go.dev/" rel="noopener">Go</a> and TypeScript; the Go module is <a href="https://github.com/dal-go/dalgo" rel="noopener"><code>github.com/dal-go/dalgo</code></a>. <a href="https://en.wikipedia.org/wiki/SQL" rel="noopener">SQL</a>, short for Structured Query Language, is the query language of a relational database. <a href="https://en.wikipedia.org/wiki/Create,_read,_update_and_delete" rel="noopener">CRUD</a>, short for create, read, update, and delete, names the four record operations. An <a href="https://en.wikipedia.org/wiki/Object%E2%80%93relational_mapping" rel="noopener">ORM</a>, short for object-relational mapping, is a library that turns program objects into rows of a relational database and back.</p>
+<p>This page uses storage as the worked example of that pattern in a Go service. <a href="/articles/go-repository-pattern/">Repository pattern in Go with a swappable storage backend</a> is the small <code>Get</code> and <code>Save</code> interface in front of <a href="https://pkg.go.dev/github.com/dal-go/dalgo/dal#DB" rel="noopener"><code>dal.DB</code></a>. <a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go</a> defines the layer and lines it up with <code>database/sql</code>, sqlx, GORM, ent, and sqlc. <a href="/articles/test-go-without-database-mocks/">Testing Go code without a database: in-memory adapter vs a golang mock database</a> compares a hand-written fake, a generated mock, the in-memory adapter, and a real-database integration test. <a href="/articles/go-database-transactions/">Database transactions in Go: the closure pattern, read-only vs read-write</a> is how <code>RunReadwriteTransaction</code> commits and rolls back. <a href="/articles/switch-postgres-to-firestore/">Switching between PostgreSQL and Firestore in Go without rewriting business code</a> is the same records on two stores. The support inventory is <a href="/adapters/">/adapters/</a>, PostgreSQL is <a href="/adapters/dalgo2postgres/">the dalgo2postgres adapter</a>, SQLite is <a href="/adapters/dalgo2sqlite/">the dalgo2sqlite adapter</a>, the shortest program is the <a href="/quickstart/">quick start</a>, and short product answers are the <a href="/faq/">FAQ</a>. The handle is <a href="/interfaces/">/interfaces/</a>, typed collections are <a href="/collections/">/collections/</a>, and the Go overview is <a href="/go/">/go/</a>.</p>
+<h2 id="what-cockburn-means-by-a-port-and-an-adapter">What Cockburn means by a port and an adapter</h2>
+<p>Cockburn&#x27;s original description is the 2005 article <a href="https://alistair.cockburn.us/hexagonal-architecture/" rel="noopener">Hexagonal architecture</a>, headed as a technical report dated 4 September 2005. The intent he states is to allow an application to equally be driven by users, programs, automated test or batch scripts, and to be developed and tested in isolation from its eventual run-time devices and databases.</p>
+<p>He defines the two parts by the conversation, not by a diagram. A port evokes a port on an operating system or an electronics gadget: any device that adheres to the protocol can be plugged in. The protocol is the purpose of the conversation, and it takes the form of an API. For each external device there is an adapter that converts the API into the signals that device needs, and the other way around. The application has a semantically sound interaction with the adapters on all sides of it, without knowing the nature of the things on the other side.</p>
+<p>On the storage side he is explicit. If the database moves from a SQL database to a flat file or any other kind of database, the conversation across the API should not change. Adapters for that same port include a SQL adapter, a flat file adapter, and an adapter to what he calls a mock database: one that sits in memory and does not depend on the real database being present. His sample code is a <code>RateRepository</code> interface, a factory, an in-memory implementation, and an application constructor that receives the repository. The user-interface code and the test code pass the repository in. The application calls <code>getRate</code>. It does not open a database.</p>
+<p>The hexagon is the drawing, not a quota. Cockburn writes that the hexagon is not a hexagon because the number six is important. It leaves room to insert ports and adapters, instead of forcing the picture into a one-dimensional stack of layers. He says many applications have only two ports, the user-side dialog and the database-side dialog, and that his own selection tends toward two, three, or four.</p>
+<p>He also names the asymmetry he had set aside. Primary actors drive the application. Secondary actors are ones the application drives, to get an answer or to send a notification. He writes that the two flavors could also be called driving adapters and driven adapters. A database is a secondary actor. The natural test stand-in he names for it is an in-memory substitute. The word he uses in 2005 is &quot;mock&quot;. <a href="/articles/test-go-without-database-mocks/">Testing Go code without a database</a> uses <a href="https://martinfowler.com/bliki/TestDouble.html" rel="noopener">Martin Fowler&#x27;s later distinction</a>: a mock is pre-programmed with the calls it expects, and a fake is a working shortcut, with an in-memory database as Fowler&#x27;s own example of a fake. DALgo&#x27;s in-memory adapter is that working store. It is the stand-in Cockburn describes, under Fowler&#x27;s name for it.</p>
+<p>Cockburn points at the dependency rule that keeps the inside clean. He quotes Robert C. Martin&#x27;s formulation: high-level modules should not depend on low-level modules; both should depend on abstractions; abstractions should not depend on details; details should depend on abstractions. In the sample, that is the constructor argument. The application depends on <code>RateRepository</code>. The SQL driver, if there is one, implements that interface and is passed in from outside.</p>
+<h2 id="why-the-domain-does-not-import-a-database-driver">Why the domain does not import a database driver</h2>
+<p>In Go the leak is an import. A domain package that imports <code>github.com/jackc/pgx/v5</code>, <code>modernc.org/sqlite</code>, or <code>cloud.google.com/go/firestore</code> knows which database it talks to. Replacing the database, or running the package in a test with no server, means editing that package. Cockburn&#x27;s rule is the opposite shape: the conversation stays on the port, and the driver lives in an adapter plugged in from outside.</p>
+<p>The place that plugs adapters in is the composition root. In a Go program that is usually <code>main</code>. <code>main</code> imports one adapter, opens it, and passes the port into everything else. HTTP handlers, jobs, and the test of the domain accept the port. They do not import the driver. A driving adapter, such as an HTTP handler, calls the application. A driven adapter, such as Postgres or Firestore, is what the application calls.</p>
+<p>DALgo is one way to draw the storage port, because the core README describes the library as a database abstraction layer whose storage backend remains an implementation choice. The same README says adapters can return <a href="https://pkg.go.dev/github.com/dal-go/dalgo/dal#ErrNotSupported" rel="noopener"><code>dal.ErrNotSupported</code></a> for a capability their backend cannot provide. The port is the shared conversation. It is not a promise that every sentence in that conversation runs on every adapter. The <a href="/adapters/">adapter matrix</a> is the inventory of what each adapter implements.</p>
+<h2 id="two-ways-to-define-the-storage-port">Two ways to define the storage port</h2>
+<p>Both of the following type-check against the modules listed at the end of this page. They put the driver import in different places, and they draw the port at different widths.</p>
+<h3 id="a-repository-the-domain-owns">A repository the domain owns</h3>
+<p>The <a href="https://martinfowler.com/eaaCatalog/repository.html" rel="noopener">repository pattern</a>, as Fowler describes it, mediates between the domain and data-mapping layers with a collection-like interface. In Go that is an ordinary interface: <code>Get</code> and <code>Save</code>, with types the rest of the program already has. The domain package declares <code>NoteStore</code>. Callers depend on <code>NoteStore</code>. One other package, or <code>main</code>, constructs the implementation with a <code>dal.DB</code> and passes the interface inward.</p>
+<p>That split matches Cockburn&#x27;s <code>RateRepository</code>. The domain does not import <code>dal</code>, and it does not import a driver. A test can implement <code>NoteStore</code> with a hand-written fake and never open DALgo. The port stays as small as the use case, so the domain cannot call a join or an aggregate the production adapter does not have.</p>
+<p>The cost is the extra type and the mapping. Every new operation is a method you add to the interface and implement for each adapter you ship. Two <code>Save</code> calls are two transactions unless one method does both writes itself. The <a href="/articles/go-repository-pattern/">repository article</a> is the longer listing of this shape, including a SQLite file that the test on that page actually opened.</p>
+<h3 id="dal-db-dal-readsession-and-dal-readwritesession">dal.DB, dal.ReadSession, and dal.ReadwriteSession</h3>
+<p>The other drawing is to depend on DALgo&#x27;s own interfaces and skip the repository. The <a href="https://github.com/dal-go/dalgo/blob/v0.105.0/README.md" rel="noopener">core README at v0.105.0</a> says most applications should accept <code>dal.DB</code>, <code>dal.ReadSession</code>, or <code>dal.ReadwriteSession</code> in their services instead of a concrete adapter type.</p>
+<p>Those three are different widths, from <code>dal/db_database.go</code> and <code>dal/session.go</code> in that module:</p>
+<ul>
+<li><a href="https://pkg.go.dev/github.com/dal-go/dalgo/dal#DB" rel="noopener"><code>dal.DB</code></a> is the caller-facing handle. It embeds <code>dal.Backend</code>: identity, adapter, schema, transactions, and <code>dal.ReadSession</code>. <code>dal.NewDB</code> wraps an adapter&#x27;s backend so validation and before-save hooks run before the adapter is entered. The interface is sealed by an unexported method. An adapter returns one by calling <code>dal.NewDB</code>. A decorator can embed a <code>dal.DB</code> and promote that method, which is the pattern the comment on <code>dal.DB</code> describes.</li>
+<li><a href="https://pkg.go.dev/github.com/dal-go/dalgo/dal#ReadSession" rel="noopener"><code>dal.ReadSession</code></a> is the read operations: get, get-multi, and query. A <code>dal.DB</code> implements it, so a function that only reads can take <code>dal.ReadSession</code> and be called with the database handle.</li>
+<li><a href="https://pkg.go.dev/github.com/dal-go/dalgo/dal#ReadwriteSession" rel="noopener"><code>dal.ReadwriteSession</code></a> is <code>ReadSession</code> plus <code>WriteSession</code>. Writes are set, insert, update, and delete. <a href="https://pkg.go.dev/github.com/dal-go/dalgo/dal#ReadwriteTransaction" rel="noopener"><code>dal.ReadwriteTransaction</code></a> embeds it, which is why the transaction callback can write.</li>
+</ul>
+<p><code>dal.DB</code> does not implement <code>dal.WriteSession</code>. A variable of type <code>dal.DB</code> cannot be passed to <code>SetByID</code>, and it has no <code>Set</code> method. The same is true of the concrete SQL handles: <code>*dalgo2postgres.Database</code> and <code>*dalgo2sqlite.Database</code> implement <code>dal.DB</code> and do not implement <code>dal.WriteSession</code>. The portable write on this page is <code>RunReadwriteTransaction</code>. The callback receives a <code>dal.ReadwriteTransaction</code>, and that value is a <code>dal.ReadwriteSession</code>.</p>
+<p><code>dal.NewDB</code> documents one further case. When the backend itself implements <code>WriteSession</code>, the wrapper <code>NewDB</code> returns also implements <code>WriteSession</code>, and those out-of-transaction writes go through the same validation pipeline. The value returned by <code>dalgo2memory.New</code> is that kind of wrapper. The test below type-asserts it to <code>dal.WriteSession</code> and expects success. The static type of the return is still <code>dal.DB</code>, so the assertion is required before those methods are visible. <code>NoteStore</code> does not assert. Code that accepts <code>dal.DB</code> reaches writes through the transaction.</p>
+<p>The README&#x27;s opening sample calls <code>db.Set</code> and <code>dal.NewKeyWithID</code>. Against v0.105.0 that sample does not compile. <code>dal.DB</code> has no <code>Set</code> method, and the constructors are <a href="https://github.com/dal-go/record" rel="noopener"><code>record.NewKeyWithID</code></a> and <code>record.NewRecordWithData</code> in module <code>github.com/dal-go/record</code>. The typed-collection path below is the one that compiled. A missing record is <code>record.IsNotFound</code>, from the same module. The README text that mentions <code>dal.IsNotFound</code> and <code>dal.ErrRecordNotFound</code> does not match this version of the module.</p>
+<p>The trade-off against a repository you own is honest. The domain imports <code>github.com/dal-go/dalgo/dal</code> and does not import a driver, which already satisfies Cockburn&#x27;s rule about the database. Replacing DALgo with <code>database/sql</code> or with an ORM means editing the domain, unless a <code>NoteStore</code> stands in front. The interface is also wide. A call the in-memory adapter runs can return <code>dal.ErrNotSupported</code> on another adapter. A small repository cannot express that call. Use <code>dal.DB</code> when the swap you need is among DALgo adapters, including the in-memory one. Use a repository you own when the domain must stay free of DALgo as well, or when the port should be narrower than the whole DAL.</p>
+<h2 id="driven-adapters-and-the-composition-root">Driven adapters and the composition root</h2>
+<p>A driven adapter is a package that implements the storage port for one technology. In DALgo that package implements <code>dal.Backend</code>, and its constructor passes the backend to <code>dal.NewDB</code>, which returns <code>dal.DB</code>. The core README lists two adapters inside the core module: <a href="https://github.com/dal-go/dalgo/tree/v0.105.0/adapters/dalgo2memory" rel="noopener"><code>dalgo2memory</code></a>, the in-memory database for tests, examples, and local development, and <code>dalgo2fs</code>, a filesystem adapter. PostgreSQL, SQLite, and Firestore are separate modules. The <a href="/adapters/">adapter matrix</a> is the public inventory of status and limits. The README names further adapter modules. This page uses the four the listing opens.</p>
+<p>Wiring belongs in <code>main</code>, which is the composition root:</p>
+<ul>
+<li><code>dalgo2memory.New</code> takes a profile. <code>SingleWriterProfile</code> selects a single-writer transaction bundle, which the comment compares to SQLite. <code>FirestoreProfile</code> selects Firestore&#x27;s transaction bundle. A nil profile panics. <code>NewDB</code> is deprecated: it calls <code>New(FirestoreProfile())</code> so existing callers keep a default, and the comment says a platform-independent library should not imply one vendor&#x27;s transaction semantics unless the call site names them.</li>
+<li><a href="https://github.com/dal-go/dalgo2sqlite" rel="noopener"><code>dalgo2sqlite.NewDatabaseWithOptions</code></a> opens a SQLite file through <code>modernc.org/sqlite</code> and returns <code>*dalgo2sqlite.Database</code>. The recordset names the primary-key column. The caller closes the database. The <a href="/adapters/dalgo2sqlite/">SQLite adapter page</a> is the reference, including how a table is created.</li>
+<li><a href="https://github.com/dal-go/dalgo2postgres" rel="noopener"><code>dalgo2postgres.NewDatabaseWithOptions</code></a> opens a Postgres data-source name through <code>github.com/jackc/pgx/v5/stdlib</code> and returns <code>*dalgo2postgres.Database</code>. The recordset names the same primary-key column the SQLite opener uses, so the typed <code>Save</code> has a column for the key id. The constructor comment says it forces the structured-query dialect to <code>postgres</code>. The caller closes the database. The <a href="/adapters/dalgo2postgres/">PostgreSQL adapter page</a> is the reference.</li>
+<li><a href="https://github.com/dal-go/dalgo2firestore" rel="noopener"><code>dalgo2firestore.NewDatabase</code></a> wraps a <code>*firestore.Client</code> and returns <code>dal.DB</code>. An empty id or a nil client panics. The caller closes the client.</li>
+</ul>
+<p><code>main</code> picks one of those, calls <code>notes.NewNoteStore</code>, and passes the <code>NoteStore</code> to the rest of the process. The notes package in the next section imports <code>dal</code> and <code>record</code>. It does not import an adapter. The <a href="/quickstart/">quick start</a> is the shorter version of opening the in-memory adapter alone.</p>
+<h2 id="a-notes-port-a-transaction-and-main">A notes port, a transaction, and main</h2>
+<p>The first file is the port and one DALgo implementation of it. <code>LoadNote</code> takes a <code>dal.ReadSession</code>, so it can be called with a <code>dal.DB</code> or with a transaction. <code>SaveNote</code> takes a <code>dal.ReadwriteSession</code>. <code>NoteStore.Save</code> obtains that session by starting <code>RunReadwriteTransaction</code>. Callers of <code>NoteStore</code> never see the transaction type.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>package notes
+
+import (
+	"context"
+
+	"github.com/dal-go/dalgo/dal"
+	"github.com/dal-go/record"
+)
+
+// Note is the record stored in the "notes" collection.
+// SQL adapters write the exported field names as column names.
+// The id is the record key, not a field of Note.
+type Note struct {
+	Title string
+	Body  string
+}
+
+func (Note) CollectionName() string { return "notes" }
+
+// Notes is a session-less handle. Reads take a dal.ReadSession.
+// Writes take a dal.WriteSession, which a plain dal.DB is not.
+var Notes = dal.CollectionOf[string, Note]()
+
+// NoteStore is a port this package owns. Callers do not import a driver.
+type NoteStore interface {
+	Get(ctx context.Context, id string) (Note, error)
+	Save(ctx context.Context, id string, note Note) error
+}
+
+type noteStore struct {
+	db dal.DB
+}
+
+// NewNoteStore binds the port to any dal.DB. main passes the adapter.
+func NewNoteStore(db dal.DB) NoteStore {
+	return noteStore{db: db}
+}
+
+func (s noteStore) Get(ctx context.Context, id string) (Note, error) {
+	return LoadNote(ctx, s.db, id)
+}
+
+func (s noteStore) Save(ctx context.Context, id string, note Note) error {
+	return s.db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		return SaveNote(ctx, tx, id, note)
+	})
+}
+
+// LoadNote reads one note. A dal.DB satisfies dal.ReadSession.
+func LoadNote(ctx context.Context, db dal.ReadSession, id string) (Note, error) {
+	return Notes.GetData(ctx, db, id)
+}
+
+// SaveNote writes one note on a read-write session, not on a plain dal.DB.
+func SaveNote(ctx context.Context, db dal.ReadwriteSession, id string, note Note) error {
+	return Notes.SetByID(ctx, db, id, note)
+}
+
+// Missing reports a not-found read.
+func Missing(err error) bool {
+	return record.IsNotFound(err)
+}</code></pre></div>
+<p>The composition root imports the adapters. <code>main</code> below opens memory so the package builds with no server. The other three constructors are the production plugs. They were compiled. They were not called.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>package main
+
+import (
+	"context"
+
+	"cloud.google.com/go/firestore"
+	"example.com/hexsplit/notes"
+	"github.com/dal-go/dalgo/adapters/dalgo2memory"
+	"github.com/dal-go/dalgo/dal"
+	"github.com/dal-go/dalgo2firestore"
+	"github.com/dal-go/dalgo2postgres"
+	"github.com/dal-go/dalgo2sql"
+	"github.com/dal-go/dalgo2sqlite"
+)
+
+func main() {
+	db := openMemory()
+	_ = notes.NewNoteStore(db)
+}
+
+func openMemory() dal.DB {
+	return dalgo2memory.New(dalgo2memory.SingleWriterProfile())
+}
+
+func openSQLite(path string) (*dalgo2sqlite.Database, error) {
+	return dalgo2sqlite.NewDatabaseWithOptions(path, dal.NewSchema(nil, nil), dalgo2sql.DbOptions{
+		Recordsets: map[string]*dalgo2sql.Recordset{
+			"notes": dalgo2sql.NewRecordset("notes", dalgo2sql.Table, []dal.FieldRef{dal.Field("id")}),
+		},
+	})
+}
+
+func openPostgres(dsn string) (*dalgo2postgres.Database, error) {
+	return dalgo2postgres.NewDatabaseWithOptions(dsn, dal.NewSchema(nil, nil), dalgo2sql.DbOptions{
+		Recordsets: map[string]*dalgo2sql.Recordset{
+			"notes": dalgo2sql.NewRecordset("notes", dalgo2sql.Table, []dal.FieldRef{dal.Field("id")}),
+		},
+	})
+}
+
+func openFirestore(ctx context.Context, projectID string) (dal.DB, *firestore.Client, error) {
+	client, err := firestore.NewClient(ctx, projectID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return dalgo2firestore.NewDatabase(projectID, client), client, nil
+}</code></pre></div>
+<p>On 4 December 2026, <code>go test</code> of the notes package and <code>go build</code> of this main package succeeded with <code>github.com/dal-go/dalgo</code> v0.105.0, <code>dalgo2sqlite</code> v0.6.8, <code>dalgo2sql</code> v0.32.10, <code>dalgo2postgres</code> v0.11.13, <code>dalgo2firestore</code> v0.11.6, and <code>github.com/dal-go/record</code> v0.1.6-0.20261201094123-a7001b3b931a, the record version v0.105.0 requires. Postgres was not given a server. Firestore was not given a project. SQLite was not given a file, and this page did not create a table. The <a href="/articles/go-repository-pattern/">repository article</a> is the listing that creates a <code>users</code> table and round-trips it on SQLite. The Go module is <a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT-licensed</a> and still below v1. Pin the modules this check used, or newer ones you have run yourself.</p>
+<h2 id="testing-the-core-with-the-in-memory-adapter">Testing the core with the in-memory adapter</h2>
+<p>Cockburn&#x27;s development order starts with a test driver and an in-memory database, then adds a user interface still on that stand-in, and only later points the same application at a real database. The Go form of the first step is a <code>Test</code> function that constructs <code>dalgo2memory</code> and passes it to <code>NewNoteStore</code>. The notes package under test does not import the adapter. The test file does, which is the composition root for the test.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>package notes
+
+import (
+	"context"
+	"testing"
+
+	"github.com/dal-go/dalgo/adapters/dalgo2memory"
+	"github.com/dal-go/dalgo/dal"
+)
+
+func TestMemoryRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	db := dalgo2memory.New(dalgo2memory.SingleWriterProfile())
+	var _ dal.ReadSession = db
+	if _, ok := any(db).(dal.WriteSession); !ok {
+		t.Fatal("memory database does not implement dal.WriteSession")
+	}
+	store := NewNoteStore(db)
+	if _, err := store.Get(ctx, "n1"); !Missing(err) {
+		t.Fatalf("Get missing note: %v", err)
+	}
+	want := Note{Title: "Ports", Body: "Adapters"}
+	if err := store.Save(ctx, "n1", want); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.Get(ctx, "n1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}</code></pre></div>
+<p>That test passed in the check above. It shows a missing id, one save, and one read, on <code>SingleWriterProfile</code>. It does not show <code>FirestoreProfile</code>, a SQL file, or a query. <a href="/articles/test-go-without-database-mocks/">Testing Go code without a database</a> is the page that compares this adapter with a hand-written fake of a small port, with DALgo&#x27;s generated mock, and with an integration test against a real database. A passing in-memory test shows that <code>NoteStore</code> behaves on that profile. An operation the profile cannot run, or a SQL table this test never created, is still unshown.</p>
+<h2 id="transactions-across-the-port">Transactions across the port</h2>
+<p><code>NoteStore.Save</code> crosses the port as an ordinary method. Inside the implementation, <code>RunReadwriteTransaction</code> starts the transaction, calls <code>SaveNote</code> with the <code>dal.ReadwriteTransaction</code>, and finishes the transaction when the callback returns. The caller does not import <code>database/sql</code> and does not hold a <code>*sql.Tx</code>. <a href="/articles/go-database-transactions/">Database transactions in Go</a> is the page for what a nil error and any other error do on the adapters that page read, and for how a read-only transaction differs from a read-write one. This page did not re-run that check.</p>
+<p>The boundary has a practical consequence. Each <code>Save</code> starts its own transaction. Two notes that must commit together need one callback, either as a single port method that writes both, or as domain code that accepts <code>dal.DB</code>, calls <code>RunReadwriteTransaction</code> once, and uses <code>SaveNote</code> on the <code>dal.ReadwriteSession</code>. The second form is why the session interfaces exist separately from <code>NoteStore</code>. Side effects that must happen once, such as sending mail, stay outside a callback an adapter may run more than once. The transactions page records where Firestore and the in-memory Firestore profile retry.</p>
+<p>A transaction stays on the adapter that started it. Opening Postgres in one <code>main</code> and Firestore in another is a swap of adapters, which <a href="/articles/switch-postgres-to-firestore/">Switching between PostgreSQL and Firestore</a> walks through, including schema, joins, and transaction differences. It is not one transaction across both.</p>
+<h2 id="where-a-sql-library-still-fits">Where a SQL library still fits</h2>
+<p>The port does not have to be DALgo. A <code>NoteStore</code> can be implemented with <a href="https://pkg.go.dev/database/sql" rel="noopener"><code>database/sql</code></a>, with <a href="https://github.com/jmoiron/sqlx" rel="noopener">sqlx</a> (the repository describes it as general purpose extensions to Go&#x27;s <code>database/sql</code>), with <a href="https://gorm.io/docs/" rel="noopener">GORM</a> (the guides call it a full-featured ORM and open it through <code>gorm.Open</code> and a driver), with <a href="https://entgo.io/docs/getting-started" rel="noopener">ent</a> (an entity framework that generates a client; the getting-started page opens SQLite, PostgreSQL, or MySQL), or with <a href="https://docs.sqlc.dev/" rel="noopener">sqlc</a> (it generates Go from SQL you write). Those are the right implementations when every deployment is one SQL database. DALgo earns the place inside the port when the same <code>dal.DB</code> must be constructed from <code>dalgo2memory</code>, <code>dalgo2sqlite</code>, and <code>dalgo2firestore</code>. <a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go</a> compares those tools with DALgo&#x27;s handle. <a href="/articles/go-orm-comparison-2026/">Go ORM and data-access libraries compared (2026)</a> is the wider survey.</p>
+<h2 id="faq">FAQ</h2>
+<h3 id="what-is-hexagonal-architecture-in-go">What is hexagonal architecture in Go?</h3>
+<p>Hexagonal architecture in Go is Cockburn&#x27;s ports-and-adapters pattern applied to a Go service. The domain calls a port, which is a Go interface. <code>main</code> passes an adapter that implements the port. For storage, the port is either a small repository such as <code>NoteStore</code> or DALgo&#x27;s <code>dal.DB</code>, <code>dal.ReadSession</code>, and <code>dal.ReadwriteSession</code>. Cockburn&#x27;s <a href="https://alistair.cockburn.us/hexagonal-architecture/" rel="noopener">2005 article</a> is the description this page follows.</p>
+<h3 id="should-the-domain-import-the-database-driver">Should the domain import the database driver?</h3>
+<p>The domain imports the port. The driver import stays in <code>main</code>, next to the adapter constructor. A domain package that imports <code>pgx</code>, the SQLite driver, or the Firestore client is tied to that driver. Depending on <code>dal.DB</code> still imports DALgo, and it does not import those drivers. A repository interface the domain owns imports neither.</p>
+<h3 id="is-dal-db-a-port-or-an-adapter">Is dal.DB a port or an adapter?</h3>
+<p><code>dal.DB</code> is a port: the conversation application code holds. <code>dalgo2postgres</code>, <code>dalgo2sqlite</code>, <code>dalgo2firestore</code>, and <code>dalgo2memory</code> are driven adapters behind that port. Their constructors return a <code>dal.DB</code>. A repository such as <code>NoteStore</code> is a narrower port, and the struct that holds a <code>dal.DB</code> is the adapter for that narrower port.</p>
+<h3 id="how-do-you-test-a-hexagonal-go-service-without-a-database">How do you test a hexagonal Go service without a database?</h3>
+<p>Construct <code>dalgo2memory</code> with the profile that matches the production transaction rules, pass that <code>dal.DB</code> to the port, and call the domain. The test on this page does that with <code>SingleWriterProfile</code>. Cockburn calls the in-memory substitute a mock. The <a href="/articles/test-go-without-database-mocks/">testing article</a> uses Fowler&#x27;s terms and also shows a hand-written fake and a generated mock. The in-memory test does not open Postgres or Firestore.</p>
+<h2 id="sources">Sources</h2>
+<p>Public module docs, the compilable listing, and Cockburn&#x27;s article, checked on 4 December 2026.</p>
+<ul>
+<li><a href="https://alistair.cockburn.us/hexagonal-architecture/" rel="noopener">Alistair Cockburn, Hexagonal architecture</a>, the original 2005 article (HaT Technical Report 2005.02, dated 2005-09-04).</li>
+<li><a href="https://github.com/dal-go/dalgo" rel="noopener">dal-go/dalgo</a> v0.105.0. License: <a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT</a>. README at that tag: <a href="https://github.com/dal-go/dalgo/blob/v0.105.0/README.md" rel="noopener">blob/v0.105.0/README.md</a>.</li>
+<li><a href="https://github.com/dal-go/record" rel="noopener">dal-go/record</a> v0.1.6-0.20261201094123-a7001b3b931a, the version dalgo v0.105.0 requires. <code>IsNotFound</code> is in that module&#x27;s <code>errors.go</code>.</li>
+<li><a href="https://github.com/dal-go/dalgo2sqlite" rel="noopener">dalgo2sqlite</a> v0.6.8, <a href="https://github.com/dal-go/dalgo2sql" rel="noopener">dalgo2sql</a> v0.32.10, <a href="https://github.com/dal-go/dalgo2postgres" rel="noopener">dalgo2postgres</a> v0.11.13, <a href="https://github.com/dal-go/dalgo2firestore" rel="noopener">dalgo2firestore</a> v0.11.6.</li>
+<li><a href="https://martinfowler.com/eaaCatalog/repository.html" rel="noopener">Martin Fowler, Repository</a> and <a href="https://martinfowler.com/bliki/TestDouble.html" rel="noopener">Test Double</a>.</li>
+<li><a href="https://pkg.go.dev/database/sql" rel="noopener"><code>database/sql</code></a>, <a href="https://github.com/jmoiron/sqlx" rel="noopener">sqlx</a>, <a href="https://gorm.io/docs/" rel="noopener">GORM</a>, <a href="https://entgo.io/docs/getting-started" rel="noopener">ent</a>, <a href="https://docs.sqlc.dev/" rel="noopener">sqlc</a>.</li>
+</ul>
+  </div>
+  <aside class="article-related"><h2>More articles</h2><ul><li><a href="/articles/go-database-transactions/">Database transactions in Go: the closure pattern, read-only vs read-write</a></li>
+<li><a href="/articles/dalgo-vs-sqlc/">DALgo vs sqlc vs ent vs bun: choosing a Go data layer</a></li>
+<li><a href="/articles/test-go-without-database-mocks/">Testing Go code without a database: in-memory adapter vs a golang mock database</a></li>
+<li><a href="/articles/typescript-database-abstraction/">Database abstraction layer for TypeScript: @dalgo/core</a></li>
+<li><a href="/articles/go-orm-comparison-2026/">Go ORM and data-access libraries compared (2026)</a></li>
+<li><a href="/articles/switch-postgres-to-firestore/">Switching between PostgreSQL and Firestore in Go without rewriting business code</a></li>
+<li><a href="/articles/go-firestore-tutorial/">Firestore in Go: CRUD and transactions with DALgo</a></li>
+<li><a href="/articles/dalgo-vs-gorm/">DALgo vs GORM: a gorm alternative</a></li>
+<li><a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go: what it is and when you need one</a></li>
+<li><a href="/articles/go-repository-pattern/">Repository pattern in Go with a swappable storage backend</a></li>
+<li><a href="/articles/why-use-dalgo/">Why use DALgo</a></li>
+<li><a href="/articles/when-to-use-dalgo/">When to use DALgo, and when not to</a></li></ul></aside>
+  <p class="article-source">Source file: <a href="https://github.com/dal-go/dalgo-io/blob/main/content/articles/hexagonal-architecture-go-storage.md"><code>content/articles/hexagonal-architecture-go-storage.md</code></a></p>
+</article>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Hexagonal architecture in Go: storage as a port","description":"Hexagonal architecture in Go: a storage port, DALgo adapters behind it, and why domain code does not import a database driver.","datePublished":"2026-12-04","dateModified":"2026-12-04","inLanguage":"en","mainEntityOfPage":"https://dalgo.io/articles/hexagonal-architecture-go-storage/","dependencies":"Go","author":{"@type":"Organization","name":"DALgo contributors","url":"https://dalgo.io/"},"publisher":{"@type":"Organization","name":"DALgo","url":"https://dalgo.io/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DALgo","item":"https://dalgo.io/"},{"@type":"ListItem","position":2,"name":"Articles","item":"https://dalgo.io/articles/"},{"@type":"ListItem","position":3,"name":"Hexagonal architecture in Go: storage as a port","item":"https://dalgo.io/articles/hexagonal-architecture-go-storage/"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is hexagonal architecture in Go?","acceptedAnswer":{"@type":"Answer","text":"Hexagonal architecture in Go is Cockburn's ports-and-adapters pattern applied to a Go service. The domain calls a port, which is a Go interface. main passes an adapter that implements the port. For storage, the port is either a small repository such as NoteStore or DALgo's dal.DB, dal.ReadSession, and dal.ReadwriteSession. Cockburn's 2005 article is the description this page follows."}},{"@type":"Question","name":"Should the domain import the database driver?","acceptedAnswer":{"@type":"Answer","text":"The domain imports the port. The driver import stays in main, next to the adapter constructor. A domain package that imports pgx, the SQLite driver, or the Firestore client is tied to that driver. Depending on dal.DB still imports DALgo, and it does not import those drivers. A repository interface the domain owns imports neither."}},{"@type":"Question","name":"Is dal.DB a port or an adapter?","acceptedAnswer":{"@type":"Answer","text":"dal.DB is a port: the conversation application code holds. dalgo2postgres, dalgo2sqlite, dalgo2firestore, and dalgo2memory are driven adapters behind that port. Their constructors return a dal.DB. A repository such as NoteStore is a narrower port, and the struct that holds a dal.DB is the adapter for that narrower port."}},{"@type":"Question","name":"How do you test a hexagonal Go service without a database?","acceptedAnswer":{"@type":"Answer","text":"Construct dalgo2memory with the profile that matches the production transaction rules, pass that dal.DB to the port, and call the domain. The test on this page does that with SingleWriterProfile. Cockburn calls the in-memory substitute a mock. The testing article uses Fowler's terms and also shows a hand-written fake and a generated mock. The in-memory test does not open Postgres or Firestore."}}]}</script>
+</main>
+
+
+<footer class="AppFooter">
+  <div class="container AppFooter-inner">
+    <ul role="list">
+      <li>&copy; <span id="year">2026</span> DALgo contributors</li>
+      <li><a href="/">DALgo</a></li>
+      <li><a href="/articles/">Articles</a></li>
+      <li><a href="/tugql/">TugQL</a></li>
+      <li><a href="https://github.com/dal-go/dalgo" rel="noopener">Core repo</a></li>
+      <li><a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT License</a></li>
+      <li><a href="/privacy/">Privacy</a></li>
+    </ul>
+    <span class="AppFooter-tag">Open-source documentation site. No accounts, no advertising.</span>
+  </div>
+<nav class="topic-footer container" data-topic-footer aria-label="Documentation"><a href="/go/">DALgo for Go</a><a href="/typescript/">DALgo for TypeScript</a><a href="/quickstart/">Quick Start</a><a href="/adapters/">Adapters and runtime support</a><a href="/why/">Why DALgo</a><a href="/collections/">Typed collections</a><a href="/interfaces/">Interfaces</a><a href="/queries/">Queries and schema</a><a href="/film/">DALgo films</a><a href="/datatug/">DALgo and DataTug</a><a href="/about/tech-stack/">Technology behind DALgo</a><a href="/faq/">DALgo FAQ</a><a href="/articles/">Articles</a><a href="/tugql/">TugQL</a></nav></footer>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+<div class="site-feedback"><button type="button" data-feedback-launcher aria-haspopup="dialog" hidden><svg class="feedback-mark" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#d4ef83"/><path d="M18 46 46 18M20 18h26v26" fill="none" stroke="#202c2a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>Suggest an improvement</button></div>
+<script id="site-feedback-widget" src="https://improveit.now/widget.js" data-space="ao58m" data-app="53707531c1e1120447e7673109bb6538" data-lang="en" data-color="#0d63e9" data-launcher="hidden" defer></script>
+<script src="/feedback.js" defer></script>
+</body>
+</html>
