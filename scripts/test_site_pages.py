@@ -101,6 +101,20 @@ class TopicPages(unittest.TestCase):
         self.assertIn('href="/articles/why-use-dalgo/"', datatug)
         self.assertIn('href="/articles/go-database-transactions/"', datatug)
         self.assertIn('href="/tugql/"', datatug)
+        self.assertIn("names four surfaces", datatug)
+        self.assertIn("https://github.com/datatug/datatug-demo-projects", datatug)
+        self.assertNotIn("three surfaces", datatug)
+        for package in (
+            "@dalgo/adapter-runtime",
+            "@dalgo/firestore",
+            "@dalgo/indexeddb",
+            "@dalgo/sqlite-sql",
+            "@dalgo/sqlite-wasm",
+            "@dalgo/dalgo2couchdb",
+            "@dalgo/dalgo2libsql",
+            "@dalgo/dalgo2postgrest",
+        ):
+            self.assertIn(package, datatug)
         self.assertIn("still in progress", datatug)
         self.assertNotIn("dalgostore", home)
         self.assertNotIn("youtu.be", home)
@@ -108,6 +122,10 @@ class TopicPages(unittest.TestCase):
         self.assertIn("Слой абстракции базы данных (DAL, database abstraction layer)", russian_datatug)
         self.assertIn("помогает разработчикам изучать схемы баз данных", russian_datatug)
         self.assertIn("швом доступа к данным в среде разработки DataTug", russian_datatug)
+        self.assertIn("называет четыре поверхности", russian_datatug)
+        self.assertIn("datatug-demo-projects", russian_datatug)
+        self.assertIn("@dalgo/dalgo2postgrest", russian_datatug)
+        self.assertNotIn("три поверхности", russian_datatug)
         self.assertNotIn("dalgostore", russian_home)
 
         lead = re.search(r'<p class="topic-lead">(.*?)</p>', film, re.S).group(1)
