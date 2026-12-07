@@ -375,29 +375,102 @@ def page_shell(*, title: str, description: str, canonical: str, og_type: str, ma
 """, locale, section)
 
 
-def render_index(articles: list[Article]) -> str:
-    cards = []
-    for article in articles:
-        cards.append(
-            f"""<a class="Box article-card" href="{article.url_path}">
+# Reading order inside each topic. Every article slug belongs to exactly one group.
+ARTICLE_GROUPS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
+    (
+        "getting-started",
+        "Getting started",
+        "What the layer is, why a program would use it, and when a database driver should stay in charge.",
+        (
+            "go-database-abstraction-layer",
+            "why-use-dalgo",
+            "when-to-use-dalgo",
+            "typescript-database-abstraction",
+        ),
+    ),
+    (
+        "adapters",
+        "Adapters",
+        "How one Go adapter talks to a store, and what stays the same when the store changes.",
+        (
+            "go-firestore-tutorial",
+            "switch-postgres-to-firestore",
+        ),
+    ),
+    (
+        "transactions-and-patterns",
+        "Transactions and patterns",
+        "Transactions as a closure, a repository in front of storage, storage as a port, and tests without a database server.",
+        (
+            "go-database-transactions",
+            "go-repository-pattern",
+            "hexagonal-architecture-go-storage",
+            "test-go-without-database-mocks",
+        ),
+    ),
+    (
+        "comparisons",
+        "Comparisons",
+        "How DALgo sits next to Go object-relational mappers and SQL generators, including GORM, sqlc, ent, and bun.",
+        (
+            "go-orm-comparison-2026",
+            "dalgo-vs-gorm",
+            "dalgo-vs-sqlc",
+        ),
+    ),
+)
+
+
+def article_card(article: Article) -> str:
+    return f"""<a class="Box article-card" href="{article.url_path}">
         <time class="article-date" datetime="{article.iso_date}">{html.escape(article.display_date)}</time>
-        <h2>{html.escape(article.title)}</h2>
+        <h3>{html.escape(article.title)}</h3>
         <p>{html.escape(article.summary)}</p>
       </a>"""
+
+
+def grouped_article_index(articles: list[Article]) -> str:
+    by_slug = {article.slug: article for article in articles}
+    seen: list[str] = []
+    blocks: list[str] = []
+    for group_id, heading, lede, slugs in ARTICLE_GROUPS:
+        cards: list[str] = []
+        for slug in slugs:
+            article = by_slug.get(slug)
+            if article is None:
+                raise SystemExit(f"article group {group_id} names unknown slug {slug}")
+            seen.append(slug)
+            cards.append(article_card(article))
+        blocks.append(
+            f"""<section class="article-group" id="{group_id}">
+      <h2>{html.escape(heading)}</h2>
+      <p>{html.escape(lede)}</p>
+      <div class="article-list">
+      {chr(10).join(cards)}
+      </div>
+    </section>"""
         )
+    if len(seen) != len(set(seen)):
+        raise SystemExit(f"article slug listed in more than one group: {seen}")
+    missing = [article.slug for article in articles if article.slug not in seen]
+    if missing:
+        raise SystemExit(f"articles missing from the topic index: {', '.join(missing)}")
+    return "\n".join(blocks)
+
+
+def render_index(articles: list[Article]) -> str:
+    groups = grouped_article_index(articles)
     main = f"""<main id="top">
 <section class="hero page-hero">
   <div class="container">
     <div class="hero-eyebrow">Notes from the project</div>
     <h1 class="hero-title"><span class="hero-line">Articles</span></h1>
-    <p class="hero-lede">Writing about what DALgo is for, where it fits, and where a database driver is the better tool. Each article is one Markdown file in the site repository.</p>
+    <p class="hero-lede">A database abstraction layer, or DAL, is a library that sits between application code and a database, so a program can store and load records without calling one vendor’s client. An adapter is the package that implements that interface for one store. An ORM, short for object-relational mapper, is a different kind of library: it turns language objects into rows of a relational database and back. SQL, short for Structured Query Language, is the language those databases use for queries. These notes say what DALgo is for, where it fits, and where a database driver is the better tool. Each article is one Markdown file in the site repository. They are grouped below into getting started, adapters, transactions and patterns, and comparisons.</p>
   </div>
 </section>
 <section class="section">
   <div class="container article-index">
-    <div class="article-list">
-      {chr(10).join(cards)}
-    </div>
+    {groups}
   </div>
 </section>
 </main>

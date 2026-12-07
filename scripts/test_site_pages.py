@@ -81,6 +81,60 @@ class TopicPages(unittest.TestCase):
         for article in articles:
             self.assertIn('data-theme-switch', render_article(article, articles))
 
+    def test_datatug_and_film_pages_explain_the_products_and_keep_the_teasers(self):
+        outputs = site.build()
+        home = outputs[site.PUBLIC / "index.html"]
+        russian_home = outputs[site.PUBLIC / "ru" / "index.html"]
+        datatug = outputs[site.PUBLIC / "datatug" / "index.html"]
+        russian_datatug = outputs[site.PUBLIC / "ru" / "datatug" / "index.html"]
+        film = outputs[site.PUBLIC / "film" / "index.html"]
+        russian_film = outputs[site.PUBLIC / "ru" / "film" / "index.html"]
+
+        self.assertIn("database abstraction layer, or DAL", datatug)
+        self.assertIn("Structured Query Language", datatug)
+        self.assertIn("application programming interface", datatug)
+        self.assertIn("helps developers explore database schemas, write and run queries, and understand their results", datatug)
+        self.assertIn("data-access seam in DataTug\u2019s development ecosystem", datatug)
+        self.assertIn("how DataTug\u2019s development tools were built", datatug)
+        self.assertIn("https://github.com/datatug/datatug-core/tree/main/pkg/storage/dalgostore", datatug)
+        self.assertIn("https://github.com/dal-go/dalgo-js#datatug-and-the-go-implementation", datatug)
+        self.assertIn('href="/articles/why-use-dalgo/"', datatug)
+        self.assertIn('href="/articles/go-database-transactions/"', datatug)
+        self.assertIn('href="/tugql/"', datatug)
+        self.assertIn("still in progress", datatug)
+        self.assertNotIn("dalgostore", home)
+        self.assertNotIn("youtu.be", home)
+
+        self.assertIn("Слой абстракции базы данных (DAL, database abstraction layer)", russian_datatug)
+        self.assertIn("помогает разработчикам изучать схемы баз данных", russian_datatug)
+        self.assertIn("швом доступа к данным в среде разработки DataTug", russian_datatug)
+        self.assertNotIn("dalgostore", russian_home)
+
+        lead = re.search(r'<p class="topic-lead">(.*?)</p>', film, re.S).group(1)
+        self.assertIn("database abstraction layer, or DAL", lead)
+        self.assertIn("An adapter is the package", lead)
+        self.assertLess(film.find('class="topic-lead"'), film.find('class="section-kicker"'))
+        self.assertIn("one Go interface, any database behind it", film)
+        self.assertIn("the same code, a different adapter", film)
+        self.assertIn("youtube-nocookie.com", film)
+        self.assertIn("Until then, the page makes no request to YouTube", film)
+        self.assertIn("https://youtu.be/w0ARYlWoG9g", film)
+        self.assertIn("https://youtu.be/wtkqlcjfzQA", film)
+        self.assertIn("https://github.com/dal-go/dalgo#video", film)
+        self.assertIn('href="/articles/go-database-abstraction-layer/"', film)
+        self.assertIn('href="/articles/switch-postgres-to-firestore/"', film)
+        self.assertIn('href="/adapters/"', film)
+        self.assertIn("dal.ErrNotSupported", film)
+        self.assertEqual(len(re.findall(r"<h1\b", film)), 1)
+        self.assertEqual(re.findall(r'data-video-id="([^"]+)"', film), ["w0ARYlWoG9g", "wtkqlcjfzQA"])
+
+        russian_lead = re.search(r'<p class="topic-lead">(.*?)</p>', russian_film, re.S).group(1)
+        self.assertIn("Слой абстракции базы данных (DAL, database abstraction layer)", russian_lead)
+        self.assertIn("тот же код, другой адаптер", russian_film)
+        self.assertIn("youtube-nocookie.com", russian_film)
+        self.assertEqual(re.findall(r'data-video-id="([^"]+)"', russian_film), ["ekU0IUfgkGY"])
+        self.assertIn('href="/film/"', russian_film)
+
     def test_explicit_dark_feedback_palette_preserves_conditional_banner_position(self):
         css = theme_styles((site.PUBLIC / 'styles.css').read_text(encoding='utf-8'))
         rule = re.search(r':root\[data-theme="dark"\] \.site-feedback button\{([^}]+)\}', css)[1]

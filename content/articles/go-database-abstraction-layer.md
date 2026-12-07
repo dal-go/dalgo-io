@@ -14,7 +14,7 @@ The rest of this page is that API in compilable Go, the adapters that can sit be
 
 ## The handle domain code accepts
 
-A DALgo adapter implements [`dal.Backend`](https://pkg.go.dev/github.com/dal-go/dalgo/dal). Application code should accept [`dal.DB`](https://pkg.go.dev/github.com/dal-go/dalgo/dal#DB), which `dal.NewDB` builds around that backend. The wrapper owns the write pipeline, so validation and before-save hooks run before the adapter is entered. Reads are available on `dal.DB` because it includes `dal.ReadSession`. Writes are not: `dal.WriteSession` is reached from the transaction callback, `dal.ReadwriteTransaction`. Passing a plain `dal.DB` to a write is a compile error.
+A DALgo adapter implements [`dal.Backend`](https://pkg.go.dev/github.com/dal-go/dalgo/dal). Application code should accept [`dal.DB`](https://pkg.go.dev/github.com/dal-go/dalgo/dal#DB), which `dal.NewDB` builds around that backend. The wrapper owns the write pipeline, so validation and before-save hooks run before the adapter is entered. Reads are available on `dal.DB` because it includes `dal.ReadSession`. Writes are not: `dal.WriteSession` is reached from the transaction callback, `dal.ReadwriteTransaction`. Passing a plain `dal.DB` to a write is a compile error. That callback is the subject of [Database transactions in Go: the closure pattern, read-only vs read-write](/articles/go-database-transactions/).
 
 Day-to-day create, read, update, and delete can sit on `dal.Collection[K, T]`. The handle holds no connection. `CollectionOf` reads the collection name from a value-receiver `CollectionName` method. `GetData` takes a read session and returns `T`. `SetByID` takes a write session. A missing row comes back as an error that [`record.IsNotFound`](https://pkg.go.dev/github.com/dal-go/record) recognizes. That function lives in [`github.com/dal-go/record`](https://github.com/dal-go/record), which the current core imports; older README samples that call `dal.IsNotFound` describe an earlier packaging.
 
@@ -188,7 +188,7 @@ A service wires one of those openers in `main` and passes the `dal.DB` into `Loa
 
 ## How the usual Go libraries answer a different question
 
-These libraries are good at what their own docs say they do. None of the sentences below is a benchmark, and none is a claim about speed, popularity, or which one "wins".
+These libraries are good at what their own docs say they do. None of the sentences below is a benchmark, and none is a claim about speed, popularity, or which one "wins". The choice among them is written up in [DALgo vs sqlc vs ent vs bun: choosing a Go data layer](/articles/dalgo-vs-sqlc/) and in [Go ORM and data-access libraries compared (2026)](/articles/go-orm-comparison-2026/).
 
 | Library | What its docs say it is | Where the database shows up |
 | --- | --- | --- |
@@ -216,15 +216,15 @@ A database abstraction layer in Go is a library your domain code calls instead o
 
 ### When does a Go service need one?
 
-It needs one when the same functions will run, on purpose, against more than one store. A production database plus `dalgo2memory` in tests is enough. A service that will only ever speak one engine's SQL can stay on `database/sql`, sqlx, sqlc, GORM, or ent.
+It needs one when the same functions will run, on purpose, against more than one store. A production database plus `dalgo2memory` in tests is enough. A service that will only ever speak one engine's SQL can stay on `database/sql`, sqlx, sqlc, GORM, or ent. Those one-engine choices are compared in [DALgo vs sqlc vs ent vs bun: choosing a Go data layer](/articles/dalgo-vs-sqlc/) and [Go ORM and data-access libraries compared (2026)](/articles/go-orm-comparison-2026/).
 
 ### Is DALgo an object-relational mapper?
 
-DALgo is a database abstraction layer with adapters for SQL and for other stores, including Firestore, files, and memory. An object-relational mapper maps objects onto a relational schema. GORM and ent document that relational job. DALgo's SQL adapters map a key and exported struct fields onto columns; they also return `dal.ErrNotSupported` when a backend cannot do what was asked.
+DALgo is a database abstraction layer with adapters for SQL and for other stores, including Firestore, files, and memory. An object-relational mapper maps objects onto a relational schema. GORM and ent document that relational job. DALgo's SQL adapters map a key and exported struct fields onto columns; they also return `dal.ErrNotSupported` when a backend cannot do what was asked. [Go ORM and data-access libraries compared (2026)](/articles/go-orm-comparison-2026/) is the wider survey of Go data-access libraries.
 
 ### Can the same Go functions use memory, SQLite, and Firestore?
 
-`LoadUser` and `SaveUser` above take `dal.DB`. The test ran them on `dalgo2memory` (Firestore profile and single-writer profile) and on `dalgo2sqlite` after `EnsureUsersTable`. `OpenFirestore` returns a `dal.DB` from `dalgo2firestore.NewDatabase` and was compiled in that package. [Firestore in Go: CRUD and transactions with DALgo](/articles/go-firestore-tutorial/) runs that adapter against the Firestore emulator. Firestore still has its own client lifecycle, and SQL still needs the table. The [adapter matrix](/adapters/) is the list of what each backend actually implements.
+`LoadUser` and `SaveUser` above take `dal.DB`. `SaveUser` writes inside the closure described in [Database transactions in Go: the closure pattern, read-only vs read-write](/articles/go-database-transactions/). The test ran them on `dalgo2memory` (Firestore profile and single-writer profile) and on `dalgo2sqlite` after `EnsureUsersTable`. `OpenFirestore` returns a `dal.DB` from `dalgo2firestore.NewDatabase` and was compiled in that package. [Firestore in Go: CRUD and transactions with DALgo](/articles/go-firestore-tutorial/) runs that adapter against the Firestore emulator. Firestore still has its own client lifecycle, and SQL still needs the table. The [adapter matrix](/adapters/) is the list of what each backend actually implements.
 
 ## Sources
 
