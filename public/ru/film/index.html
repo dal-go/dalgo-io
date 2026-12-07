@@ -48,6 +48,7 @@
     <header class="section-head">
       <span class="section-eyebrow">Фильм</span>
       <h1 class="section-title">Смените адаптер</h1>
+      <p class="topic-lead">Слой абстракции базы данных (DAL, database abstraction layer) — это библиотека между кодом приложения и базой данных: программа сохраняет и загружает записи, не вызывая клиента одного поставщика. Адаптер — пакет, который реализует этот интерфейс для одного хранилища. DALgo — такой слой с <a href="https://github.com/dal-go/dalgo" rel="noopener">открытым исходным кодом</a> для Go и TypeScript: один интерфейс, а база данных остаётся за адаптером. На этой странице русский разбор: тот же код, другой адаптер.</p>
       <p class="section-kicker">Короткий фильм: тот же код, другой адаптер.</p>
     </header>
     <div class="film" data-film data-video-id="ekU0IUfgkGY" data-video-title="Смена адаптера">
@@ -58,7 +59,15 @@
       </button>
     </div>
     <p class="film-note">Нажатие на кнопку загружает видео с YouTube (youtube-nocookie.com). До этого страница не обращается к YouTube.</p>
-  </div>
+  <div class="topic-notes">
+<h2>Что это за фильм</h2>
+<p>Фильмы опубликованы в разделе Video <a href="https://github.com/dal-go/dalgo#video" rel="noopener">репозитория DALgo</a>. На этой странице русская версия (1:57); README указывает её как <a href="https://youtu.be/ekU0IUfgkGY" rel="noopener">русскую версию</a>. Короткий фильм: тот же код, другой адаптер. Нажатие на кнопку загружает видео с YouTube (youtube-nocookie.com). До этого страница не обращается к YouTube.</p>
+<p>Английская страница <a href="/film/">DALgo films</a> показывает два фильма: питч <a href="https://youtu.be/w0ARYlWoG9g" rel="noopener">DALgo: one interface for every database</a> (1:19) и разбор <a href="https://youtu.be/wtkqlcjfzQA" rel="noopener">How it works: swap the adapter</a> (1:45).</p>
+<h2>Та же идея в документации</h2>
+<p>Меняют адаптер. Код приложения продолжает вызывать DAL, а <code>main</code> передаёт другую реализацию <code>dal.DB</code>. Определение слоя — в статье <a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go: what it is and when you need one</a> (англ.). Обзор — <a href="/ru/go/">DALgo для Go</a>, контракт — <a href="/ru/interfaces/">Интерфейсы</a>, возможности бэкендов — <a href="/ru/adapters/">Адаптеры и среды выполнения</a>. Локальный старт — <a href="/ru/quickstart/">Быстрый старт</a>. Письменный разбор одного репозитория на разных хранилищах — статья <a href="/articles/switch-postgres-to-firestore/">Switching between PostgreSQL and Firestore in Go without rewriting business code</a> (англ.). Зачем нужен слой — <a href="/articles/why-use-dalgo/">Why use DALgo</a>, границы — <a href="/articles/when-to-use-dalgo/">When to use DALgo, and when not to</a> (обе на английском).</p>
+<p>README ядра формулирует границу прямо: DALgo не пытается скрыть все различия баз данных, и адаптер может вернуть <code>dal.ErrNotSupported</code>.</p>
+</div>
+</div>
 </section><script src="/video.js" defer></script></main>
 
 <footer class="AppFooter">

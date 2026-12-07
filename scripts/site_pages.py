@@ -12,6 +12,7 @@ from site_shell import TITLES, UI, enhance_page, href, title
 from faq import faq_body, faq_ld
 
 from capability_matrix import load_inventory as adapter_inventory, render_matrix as adapter_table
+from topic_explain import explain_topic
 
 SITE = "https://dalgo.io"
 
@@ -73,6 +74,7 @@ def topic_pages(page: str, locale: str, inventory: dict, source: Path, public: P
                 body += f'<h2>{"Choose a runtime" if locale == "en" else "Выберите среду выполнения"}</h2><p>' + (
                     'Browser-local adapters and browser HTTP adapters have different requirements from Node.js/server drivers. Use explicit per-adapter lazy imports. Keep server SDKs and service-account credentials on the server. Review CORS, authorization and runtime conditions in the adapter matrix.' if locale == 'en' else
                     'Локальные и HTTP-адаптеры браузера отличаются от драйверов Node.js/сервера. Загружайте выбранный адаптер лениво. Серверные SDK и сервисные учётные данные остаются на сервере. Смотрите условия CORS, авторизации и среды выполнения в таблице адаптеров.') + f'</p><a href="{href("adapters", locale)}">{title("adapters", locale)}</a>'
+            body = explain_topic(slug, locale, body)
             if slug == 'film':
                 body += '<script src="/video.js" defer></script>'
         canonical = SITE + href(slug, locale)

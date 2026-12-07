@@ -1,6 +1,7 @@
+import re
 import unittest
 
-from render_articles import extract_faq, load_articles, parse_front_matter, render_article
+from render_articles import extract_faq, load_articles, parse_front_matter, render_article, render_index
 
 
 SAMPLE = """---
@@ -81,6 +82,42 @@ class ArticleSchema(unittest.TestCase):
         )
         self.assertEqual(items[0][1], "A database abstraction layer keeps storage behind one API.")
         self.assertIn("dal.DB", items[1][1])
+
+    def test_index_defines_terms_and_groups_every_article_once(self):
+        articles = load_articles()
+        page = render_index(articles)
+        self.assertEqual(len(re.findall(r"<h1\b", page)), 1)
+        lede = re.search(r'<p class="hero-lede">(.*?)</p>', page, re.S).group(1)
+        self.assertIn("database abstraction layer, or DAL", lede)
+        self.assertIn("object-relational mapper", lede)
+        self.assertIn("Structured Query Language", lede)
+        self.assertIn("An adapter is the package", lede)
+        self.assertIn("where a database driver is the better tool", lede)
+        self.assertIn("one Markdown file in the site repository", lede)
+        for heading in ("Getting started", "Adapters", "Transactions and patterns", "Comparisons"):
+            self.assertIn(f"<h2>{heading}</h2>", page)
+        for article in articles:
+            self.assertEqual(page.count(f'href="{article.url_path}"'), 1, article.slug)
+            self.assertIn(f"<h3>{article.title}</h3>", page)
+
+    def test_abstraction_article_links_transactions_sqlc_and_orm_pages_in_place(self):
+        articles = load_articles()
+        article = next(item for item in articles if item.slug == "go-database-abstraction-layer")
+        page = render_article(article, articles)
+        self.assertIn(
+            'That callback is the subject of <a href="/articles/go-database-transactions/">Database transactions in Go',
+            page,
+        )
+        self.assertIn(
+            'The choice among them is written up in <a href="/articles/dalgo-vs-sqlc/">DALgo vs sqlc vs ent vs bun',
+            page,
+        )
+        self.assertIn(
+            '<a href="/articles/go-orm-comparison-2026/">Go ORM and data-access libraries compared (2026)</a>',
+            page,
+        )
+        self.assertIn("Those one-engine choices are compared in", page)
+        self.assertIn("SaveUser writes inside the closure described in", page.replace("<code>", "").replace("</code>", ""))
 
     def test_unknown_schema_is_rejected(self):
         text = SAMPLE.replace("schema: techarticle", "schema: blog")

@@ -48,6 +48,7 @@
     <header class="section-head">
       <span class="section-eyebrow">Films</span>
       <h1 class="section-title">DALgo films</h1>
+      <p class="topic-lead">A database abstraction layer, or DAL, is a library that sits between application code and a database, so the program can store and load records without calling one vendor’s client. An adapter is the package that implements that interface for one kind of store. These films are the short introduction to DALgo, an <a href="https://github.com/dal-go/dalgo" rel="noopener">open-source</a> DAL for Go and TypeScript: one interface, with the database behind an adapter.</p>
       <p class="section-kicker">The short pitch: one Go interface, any database behind it.</p>
     </header>
     <div class="film" data-film data-video-id="w0ARYlWoG9g" data-video-title="One interface for every database">
@@ -67,7 +68,15 @@
       </button>
     </div>
     <p class="film-note">Pressing play loads the video from YouTube (youtube-nocookie.com). Until then, the page makes no request to YouTube.</p>
-  </div>
+  <div class="topic-notes">
+<h2>What these films are</h2>
+<p>The <a href="https://github.com/dal-go/dalgo#video" rel="noopener">DALgo repository</a> publishes the films. The first is the pitch <a href="https://youtu.be/w0ARYlWoG9g" rel="noopener">DALgo: one interface for every database</a> (1:19), also captioned “DALgo in 79 seconds”. The short pitch on this page is that film: one Go interface, any database behind it. The second is the developer walkthrough <a href="https://youtu.be/wtkqlcjfzQA" rel="noopener">How it works: swap the adapter</a> (1:45): the same code, a different adapter. Pressing play loads the video from YouTube (youtube-nocookie.com). Until then, the page makes no request to YouTube.</p>
+<p>The Russian walkthrough (1:57) is on <a href="/ru/film/">the Russian film page</a>. The DALgo README lists it as <a href="https://youtu.be/ekU0IUfgkGY" rel="noopener">the Russian version</a>.</p>
+<h2>The same idea in the docs</h2>
+<p>An adapter is what you swap. Application code keeps calling the DAL, and <code>main</code> passes another implementation of <code>dal.DB</code>. The written definition is <a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go: what it is and when you need one</a>. <a href="/go/">DALgo for Go</a> is the overview, <a href="/interfaces/">Interfaces</a> is the handle, and <a href="/adapters/">Adapters and runtime support</a> is the matrix of what each backend implements. <a href="/quickstart/">Quick Start</a> opens a database locally. <a href="/articles/switch-postgres-to-firestore/">Switching between PostgreSQL and Firestore in Go without rewriting business code</a> is the written walkthrough of keeping one repository and opening it on more than one store. <a href="/articles/why-use-dalgo/">Why use DALgo</a> is the longer case, and <a href="/articles/when-to-use-dalgo/">When to use DALgo, and when not to</a> is the limit list.</p>
+<p>The core README states the limit in plain language: DALgo does not try to hide every database difference, and an adapter can return <code>dal.ErrNotSupported</code>.</p>
+</div>
+</div>
 </section><script src="/video.js" defer></script></main>
 
 <footer class="AppFooter">

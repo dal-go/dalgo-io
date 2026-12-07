@@ -45,78 +45,100 @@
   <div class="container">
     <div class="hero-eyebrow">Notes from the project</div>
     <h1 class="hero-title"><span class="hero-line">Articles</span></h1>
-    <p class="hero-lede">Writing about what DALgo is for, where it fits, and where a database driver is the better tool. Each article is one Markdown file in the site repository.</p>
+    <p class="hero-lede">A database abstraction layer, or DAL, is a library that sits between application code and a database, so a program can store and load records without calling one vendor’s client. An adapter is the package that implements that interface for one store. An ORM, short for object-relational mapper, is a different kind of library: it turns language objects into rows of a relational database and back. SQL, short for Structured Query Language, is the language those databases use for queries. These notes say what DALgo is for, where it fits, and where a database driver is the better tool. Each article is one Markdown file in the site repository. They are grouped below into getting started, adapters, transactions and patterns, and comparisons.</p>
   </div>
 </section>
 <section class="section">
   <div class="container article-index">
-    <div class="article-list">
-      <a class="Box article-card" href="/articles/hexagonal-architecture-go-storage/">
-        <time class="article-date" datetime="2026-12-04">4 December 2026</time>
-        <h2>Hexagonal architecture in Go: storage as a port</h2>
-        <p>Storage is a port in a Go service. The port can be a repository interface or dal.DB, and DALgo adapters are the implementations wired in main and swapped in tests.</p>
-      </a>
-<a class="Box article-card" href="/articles/go-database-transactions/">
-        <time class="article-date" datetime="2026-12-02">2 December 2026</time>
-        <h2>Database transactions in Go: the closure pattern, read-only vs read-write</h2>
-        <p>DALgo runs a transaction as a closure on dal.DB. On the adapters this page reads, a nil error commits and any other error rolls back. Read-only and read-write are separate calls, and the same function runs on the in-memory adapter.</p>
-      </a>
-<a class="Box article-card" href="/articles/dalgo-vs-sqlc/">
-        <time class="article-date" datetime="2026-12-01">1 December 2026</time>
-        <h2>DALgo vs sqlc vs ent vs bun: choosing a Go data layer</h2>
-        <p>sqlc generates type-safe Go from SQL, ent generates an entity client from a Go schema, and bun is a SQL-first ORM with a query builder. DALgo is a database abstraction layer with adapters for SQL and for other stores. This page compares what you write, code generation, databases, transactions, tests, and TypeScript.</p>
-      </a>
-<a class="Box article-card" href="/articles/test-go-without-database-mocks/">
-        <time class="article-date" datetime="2026-11-30">30 November 2026</time>
-        <h2>Testing Go code without a database: in-memory adapter vs a golang mock database</h2>
-        <p>RenameUser takes dal.DB and a transaction. The same function is tested with DALgo&#x27;s generated mock and with the in-memory adapter, beside a hand-written fake and a real-database integration test.</p>
-      </a>
-<a class="Box article-card" href="/articles/typescript-database-abstraction/">
-        <time class="article-date" datetime="2026-11-27">27 November 2026</time>
-        <h2>Database abstraction layer for TypeScript: @dalgo/core</h2>
-        <p>What a database abstraction layer is in TypeScript, how @dalgo/core models records, queries, and transactions for browser and server code, a type-checked example, and an honest comparison with Prisma, Drizzle ORM, TypeORM, and Kysely.</p>
-      </a>
-<a class="Box article-card" href="/articles/go-orm-comparison-2026/">
-        <time class="article-date" datetime="2026-11-24">24 November 2026</time>
-        <h2>Go ORM and data-access libraries compared (2026)</h2>
-        <p>A side-by-side of the main Go data-access libraries in 2026: full ORMs, SQL-first tools, and a database abstraction layer that also spans non-SQL stores. Facts come from each project&#x27;s official docs; there are no benchmarks.</p>
-      </a>
-<a class="Box article-card" href="/articles/switch-postgres-to-firestore/">
-        <time class="article-date" datetime="2026-11-23">23 November 2026</time>
-        <h2>Switching between PostgreSQL and Firestore in Go without rewriting business code</h2>
-        <p>Write a small users repository once against dal.DB, then open it on PostgreSQL, Cloud Firestore, or DALgo&#x27;s in-memory adapter. This page shows what those calls share, what still differs, and how to copy records through the same interface.</p>
-      </a>
-<a class="Box article-card" href="/articles/go-firestore-tutorial/">
-        <time class="article-date" datetime="2026-11-16">16 November 2026</time>
-        <h2>Firestore in Go: CRUD and transactions with DALgo</h2>
-        <p>Connect to Cloud Firestore from Go through DALgo&#x27;s dalgo2firestore adapter, then create, read, update and delete a document and run a read-write transaction. The same functions run on an in-memory adapter in unit tests.</p>
-      </a>
-<a class="Box article-card" href="/articles/dalgo-vs-gorm/">
-        <time class="article-date" datetime="2026-11-09">9 November 2026</time>
-        <h2>DALgo vs GORM: a gorm alternative</h2>
-        <p>GORM is a full-featured object-relational mapper for the relational databases its guide names. DALgo is a database abstraction layer for the same record calls on SQL and on other stores, including memory and Firestore.</p>
-      </a>
-<a class="Box article-card" href="/articles/go-database-abstraction-layer/">
+    <section class="article-group" id="getting-started">
+      <h2>Getting started</h2>
+      <p>What the layer is, why a program would use it, and when a database driver should stay in charge.</p>
+      <div class="article-list">
+      <a class="Box article-card" href="/articles/go-database-abstraction-layer/">
         <time class="article-date" datetime="2026-11-07">7 November 2026</time>
-        <h2>Database abstraction layer in Go: what it is and when you need one</h2>
+        <h3>Database abstraction layer in Go: what it is and when you need one</h3>
         <p>A database abstraction layer lets Go domain code talk to records, queries, and transactions while the storage backend stays replaceable. This is the definition, a compilable DALgo example, and a fair look at the usual alternatives.</p>
-      </a>
-<a class="Box article-card" href="/articles/go-repository-pattern/">
-        <time class="article-date" datetime="2026-11-07">7 November 2026</time>
-        <h2>Repository pattern in Go with a swappable storage backend</h2>
-        <p>A Go repository is a small interface around storage. With DALgo behind it, the same repository type can be constructed on the in-memory adapter, SQLite, Postgres, or Firestore.</p>
       </a>
 <a class="Box article-card" href="/articles/why-use-dalgo/">
         <time class="article-date" datetime="2026-10-27">27 October 2026</time>
-        <h2>Why use DALgo</h2>
+        <h3>Why use DALgo</h3>
         <p>DALgo keeps domain code on one record, query, and transaction API while the storage backend stays replaceable. This is the case for it, grounded in the modules and the projects that already sit on that seam.</p>
       </a>
 <a class="Box article-card" href="/articles/when-to-use-dalgo/">
         <time class="article-date" datetime="2026-10-27">27 October 2026</time>
-        <h2>When to use DALgo, and when not to</h2>
+        <h3>When to use DALgo, and when not to</h3>
         <p>DALgo earns its place when the same domain code must run against more than one store, including a test double. It is the wrong tool when the engine&#x27;s own language is the product.</p>
       </a>
-    </div>
+<a class="Box article-card" href="/articles/typescript-database-abstraction/">
+        <time class="article-date" datetime="2026-11-27">27 November 2026</time>
+        <h3>Database abstraction layer for TypeScript: @dalgo/core</h3>
+        <p>What a database abstraction layer is in TypeScript, how @dalgo/core models records, queries, and transactions for browser and server code, a type-checked example, and an honest comparison with Prisma, Drizzle ORM, TypeORM, and Kysely.</p>
+      </a>
+      </div>
+    </section>
+<section class="article-group" id="adapters">
+      <h2>Adapters</h2>
+      <p>How one Go adapter talks to a store, and what stays the same when the store changes.</p>
+      <div class="article-list">
+      <a class="Box article-card" href="/articles/go-firestore-tutorial/">
+        <time class="article-date" datetime="2026-11-16">16 November 2026</time>
+        <h3>Firestore in Go: CRUD and transactions with DALgo</h3>
+        <p>Connect to Cloud Firestore from Go through DALgo&#x27;s dalgo2firestore adapter, then create, read, update and delete a document and run a read-write transaction. The same functions run on an in-memory adapter in unit tests.</p>
+      </a>
+<a class="Box article-card" href="/articles/switch-postgres-to-firestore/">
+        <time class="article-date" datetime="2026-11-23">23 November 2026</time>
+        <h3>Switching between PostgreSQL and Firestore in Go without rewriting business code</h3>
+        <p>Write a small users repository once against dal.DB, then open it on PostgreSQL, Cloud Firestore, or DALgo&#x27;s in-memory adapter. This page shows what those calls share, what still differs, and how to copy records through the same interface.</p>
+      </a>
+      </div>
+    </section>
+<section class="article-group" id="transactions-and-patterns">
+      <h2>Transactions and patterns</h2>
+      <p>Transactions as a closure, a repository in front of storage, storage as a port, and tests without a database server.</p>
+      <div class="article-list">
+      <a class="Box article-card" href="/articles/go-database-transactions/">
+        <time class="article-date" datetime="2026-12-02">2 December 2026</time>
+        <h3>Database transactions in Go: the closure pattern, read-only vs read-write</h3>
+        <p>DALgo runs a transaction as a closure on dal.DB. On the adapters this page reads, a nil error commits and any other error rolls back. Read-only and read-write are separate calls, and the same function runs on the in-memory adapter.</p>
+      </a>
+<a class="Box article-card" href="/articles/go-repository-pattern/">
+        <time class="article-date" datetime="2026-11-07">7 November 2026</time>
+        <h3>Repository pattern in Go with a swappable storage backend</h3>
+        <p>A Go repository is a small interface around storage. With DALgo behind it, the same repository type can be constructed on the in-memory adapter, SQLite, Postgres, or Firestore.</p>
+      </a>
+<a class="Box article-card" href="/articles/hexagonal-architecture-go-storage/">
+        <time class="article-date" datetime="2026-12-04">4 December 2026</time>
+        <h3>Hexagonal architecture in Go: storage as a port</h3>
+        <p>Storage is a port in a Go service. The port can be a repository interface or dal.DB, and DALgo adapters are the implementations wired in main and swapped in tests.</p>
+      </a>
+<a class="Box article-card" href="/articles/test-go-without-database-mocks/">
+        <time class="article-date" datetime="2026-11-30">30 November 2026</time>
+        <h3>Testing Go code without a database: in-memory adapter vs a golang mock database</h3>
+        <p>RenameUser takes dal.DB and a transaction. The same function is tested with DALgo&#x27;s generated mock and with the in-memory adapter, beside a hand-written fake and a real-database integration test.</p>
+      </a>
+      </div>
+    </section>
+<section class="article-group" id="comparisons">
+      <h2>Comparisons</h2>
+      <p>How DALgo sits next to Go object-relational mappers and SQL generators, including GORM, sqlc, ent, and bun.</p>
+      <div class="article-list">
+      <a class="Box article-card" href="/articles/go-orm-comparison-2026/">
+        <time class="article-date" datetime="2026-11-24">24 November 2026</time>
+        <h3>Go ORM and data-access libraries compared (2026)</h3>
+        <p>A side-by-side of the main Go data-access libraries in 2026: full ORMs, SQL-first tools, and a database abstraction layer that also spans non-SQL stores. Facts come from each project&#x27;s official docs; there are no benchmarks.</p>
+      </a>
+<a class="Box article-card" href="/articles/dalgo-vs-gorm/">
+        <time class="article-date" datetime="2026-11-09">9 November 2026</time>
+        <h3>DALgo vs GORM: a gorm alternative</h3>
+        <p>GORM is a full-featured object-relational mapper for the relational databases its guide names. DALgo is a database abstraction layer for the same record calls on SQL and on other stores, including memory and Firestore.</p>
+      </a>
+<a class="Box article-card" href="/articles/dalgo-vs-sqlc/">
+        <time class="article-date" datetime="2026-12-01">1 December 2026</time>
+        <h3>DALgo vs sqlc vs ent vs bun: choosing a Go data layer</h3>
+        <p>sqlc generates type-safe Go from SQL, ent generates an entity client from a Go schema, and bun is a SQL-first ORM with a query builder. DALgo is a database abstraction layer with adapters for SQL and for other stores. This page compares what you write, code generation, databases, transactions, tests, and TypeScript.</p>
+      </a>
+      </div>
+    </section>
   </div>
 </section>
 </main>
