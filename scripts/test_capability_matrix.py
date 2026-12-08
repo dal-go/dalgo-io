@@ -207,7 +207,7 @@ class CapabilityMatrix(unittest.TestCase):
             self.assertEqual(page.count('<caption id='), count)
             self.assertEqual(page.count('class="cap-table-scroll" role="region" tabindex="0"'), count)
             self.assertIn(LABELS[locale]['scroll'], page)
-            self.assertIn('<span class="cap-adapter-name">Redis RESP</span>', page)
+            self.assertIn('<span class="cap-adapter-name"><a href="/adapters/dalgo2redis/">Redis RESP</a></span>', page)
             self.assertIn('<span class="cap-adapter-name">InfluxDB Cloud</span>', page)
             self.assertEqual(page.count('scope="row"'), count * len(CAPABILITIES))
             self.assertNotIn('<script', page)

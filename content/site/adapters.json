@@ -120,7 +120,8 @@
     {
       "id": "dalgo2redis",
       "name": "dalgo2redis",
-      "url": "https://github.com/dal-go/dalgo2redis"
+      "url": "https://github.com/dal-go/dalgo2redis",
+      "guide": "/adapters/dalgo2redis/"
     },
     {
       "id": "dalgo2typesense",
