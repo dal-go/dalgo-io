@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<script src="/theme.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Redis in Go with DALgo: the dalgo2redis adapter (read-only) — DALgo</title>
+<meta name="description" content="Golang Redis with DALgo: the read-only dalgo2redis adapter opens a Redis URL in Go and runs allowlisted key-value reads. Writes are not supported." />
+<link rel="canonical" href="https://dalgo.io/adapters/dalgo2redis/" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
+<meta property="og:title" content="Redis in Go with DALgo: the dalgo2redis adapter (read-only) — DALgo" />
+<meta property="og:description" content="Golang Redis with DALgo: the read-only dalgo2redis adapter opens a Redis URL in Go and runs allowlisted key-value reads. Writes are not supported." />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://dalgo.io/adapters/dalgo2redis/" />
+<meta property="article:published_time" content="2026-12-08" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%230d1117'/><text x='50%25' y='52%25' text-anchor='middle' dominant-baseline='middle' font-family='ui-monospace,monospace' font-size='28' font-weight='700' fill='%232f81f7'>d/</text></svg>" />
+<link rel="stylesheet" href="/styles.css" />
+<script src="/analytics.js" defer></script>
+<link rel="stylesheet" href="/theme.css" />
+<script src="/site.js" defer></script>
+</head>
+<body>
+
+<header class="AppHeader" role="banner">
+  <div class="AppHeader-inner">
+    <a class="AppHeader-brand" href="/" aria-label="DALgo home">
+      <span class="AppHeader-brand-mark" aria-hidden="true">
+        <span class="brand-dal">DAL</span><span class="brand-go">go</span>
+      </span>
+    </a>
+
+
+
+    <nav class="AppHeader-nav" aria-label="Documentation"><a href="/go/">Go</a><a href="/typescript/">TypeScript</a><a href="/adapters/">Adapters</a><a href="/quickstart/">Quick Start</a></nav>
+
+    <div class="AppHeader-actions"><label class="theme-control" data-theme-control hidden><span aria-hidden="true">◐</span><select data-theme-switch aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+
+    </div>
+  </div>
+</header>
+
+<main id="top">
+<article class="article">
+  <header class="article-header">
+    <p class="article-kicker"><a href="/adapters/">Adapters</a></p>
+    <h1>Redis in Go with DALgo: the dalgo2redis adapter (read-only)</h1>
+    <p class="article-meta"><time datetime="2026-12-08">8 December 2026</time></p>
+    <p class="article-standfirst">dalgo2redis is the read-only Redis adapter for DALgo in Go. It opens a redis:// or rediss:// URL and runs an allowlist of native read commands, including one scoped SCAN page; writes are not supported.</p>
+  </header>
+  <nav class="Box toc" aria-label="On this page"><strong>On this page</strong><ol><li><a href="#what-dalgo2redis-is">What dalgo2redis is</a></li>
+<li><a href="#connecting">Connecting</a></li>
+<li><a href="#a-short-read-example">A short read example</a></li>
+<li><a href="#allowed-commands">Allowed commands</a></li>
+<li><a href="#scoped-scan">Scoped SCAN</a></li>
+<li><a href="#limits-and-safety">Limits and safety</a></li>
+<li><a href="#upstash-rest-reads">Upstash REST reads</a></li>
+<li><a href="#how-it-fits-the-other-adapters">How it fits the other adapters</a></li>
+<li><a href="#capability-summary">Capability summary</a></li>
+<li><a href="#faq">FAQ</a></li>
+<li><a href="#sources">Sources</a></li></ol></nav>
+  <div class="article-prose">
+<p><a href="/">DALgo</a> is an <a href="https://github.com/dal-go/dalgo" rel="noopener">open-source</a> database abstraction layer for <a href="https://go.dev/" rel="noopener">Go</a> and TypeScript; the Go module is <a href="https://github.com/dal-go/dalgo" rel="noopener"><code>github.com/dal-go/dalgo</code></a>. A DAL, short for <a href="/articles/go-database-abstraction-layer/">database abstraction layer</a>, is a library that sits between application code and a database so the program can store and load records without calling one vendor&#x27;s client; <a href="https://en.wikipedia.org/wiki/Database_abstraction_layer" rel="noopener">Wikipedia</a> uses the same name. An adapter, or driver in this module&#x27;s own wording, is the package that implements that interface for one kind of store. <a href="https://redis.io/docs/latest/develop/get-started/" rel="noopener">Redis</a> is an in-memory data structure store that its quick start says can be used as a database, cache, streaming engine, or message broker; this adapter reads it as a key-value database with native commands. <a href="https://redis.io/docs/latest/develop/reference/protocol-spec/" rel="noopener">RESP</a>, short for Redis Serialization Protocol, is the byte protocol those commands use. <a href="https://en.wikipedia.org/wiki/SQL" rel="noopener">SQL</a>, short for Structured Query Language, is the language relational databases use for queries; this adapter does not translate SQL. <a href="https://github.com/dal-go/dalgo2redis" rel="noopener"><code>dalgo2redis</code></a> is the <a href="https://github.com/dal-go/dalgo2redis/blob/main/LICENSE" rel="noopener">Apache-2.0 licensed</a> Redis adapter for DALgo. An <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/security/acl/" rel="noopener">ACL</a>, short for access control list, is Redis&#x27;s feature for limiting the commands and keys a connection may use. <a href="https://redis.io/docs/latest/develop/clients/connection-urls/" rel="noopener">TLS</a>, short for Transport Layer Security, is what the <code>rediss://</code> scheme selects. <a href="https://en.wikipedia.org/wiki/Create,_read,_update_and_delete" rel="noopener">CRUD</a>, short for create, read, update, and delete, names the four usual record operations; this module implements reads and does not support writes.</p>
+<p>This page is the golang redis reference for that database abstraction layer: a read-only Go client for Redis key-value reads through <a href="https://github.com/dal-go/dalgo2redis" rel="noopener"><code>github.com/dal-go/dalgo2redis</code></a>. The <a href="/adapters/">adapter matrix</a> lists what the Redis row implements. <a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go</a> defines the layer. <a href="/adapters/dalgo2sqlite/">SQLite in Go with DALgo: the dalgo2sqlite adapter</a>, <a href="/adapters/dalgo2postgres/">PostgreSQL in Go with DALgo: the dalgo2postgres adapter</a>, and <a href="/adapters/dalgo2mongodb/">MongoDB in Go with DALgo: the dalgo2mongodb adapter</a> are the other adapter pages. The <a href="/quickstart/">quickstart</a> and the <a href="/faq/">FAQ</a> are the shorter product pages.</p>
+<h2 id="what-dalgo2redis-is">What dalgo2redis is</h2>
+<p>The module README calls this a reader of Redis that uses native, explicitly allowed read commands. It does not translate SQL, and it does not enumerate every key. The package comment says it provides read-only native Redis commands and DALgo key reads. Open a TCP client with <code>dalgo2redis.Open(ctx, url)</code> or <code>dalgo2redis.OpenWithOptions(ctx, url, dalgo2redis.Options{ScanPrefix: ...})</code>. Read with <code>client.Query</code> or <code>client.QueryNative</code>. <code>client.DB()</code> returns a <a href="https://pkg.go.dev/github.com/dal-go/dalgo/dal#DB" rel="noopener"><code>dal.DB</code></a> for string records whose ID is the Redis key. Close the client when the work is finished.</p>
+<p>The adapter is read-only. Writes are not supported. <code>RunReadwriteTransaction</code>, <code>RunReadonlyTransaction</code>, <code>ExecuteQueryToRecordsReader</code>, and <code>ExecuteQueryToRecordsetReader</code> return <code>dal.ErrNotSupported</code>. The backend does not implement <code>dal.WriteSession</code>, so <code>dal.NewDB</code> does not expose <code>Insert</code>, <code>Set</code>, or <code>Delete</code> on the returned handle. <code>Schema()</code> returns <code>nil</code>. The README states that structured queries, transactions, schema discovery, and writes return <code>dal.ErrNotSupported</code>. Redis itself can write, run <code>MULTI</code>/<code>EXEC</code>, and answer <code>KEYS</code>; this module refuses those before it sends them.</p>
+<p>Use it when the data already lives in Redis and the Go program should read it through this allowlist, or through <code>Get</code>, <code>Exists</code>, and <code>GetMulti</code> on <code>dal.DB</code>. Use a different adapter when the program must insert, update, or delete, or when the store is SQL. The <a href="/adapters/dalgo2mongodb/">MongoDB adapter</a> is the other read-only page: it reads documents, and it also refuses writes.</p>
+<p>The facts on this page were checked against current <code>main</code> of <a href="https://github.com/dal-go/dalgo2redis" rel="noopener">dal-go/dalgo2redis</a>, commit <code>f9d7917279470bd6ef0fdf7ecdc1160da37f2204</code> (6 December 2026), and against tag <a href="https://github.com/dal-go/dalgo2redis/tree/v0.1.1" rel="noopener">v0.1.1</a> (commit <code>1744410dd590136e82fd87973dcad2b8df5cefb9</code>, 27 November 2026). The compare of that tag to <code>main</code> changes <code>go.mod</code>, <code>go.sum</code>, and <code>renovate.json</code> only. The constructors, the command allowlist, SCAN, and the REST client described below are the same in both trees. Current <code>main</code> depends on <a href="https://github.com/dal-go/dalgo/tree/v0.105.1" rel="noopener">dalgo v0.105.1</a>, <a href="https://github.com/dal-go/record" rel="noopener">record</a> <code>v0.1.6-0.20261201094123-a7001b3b931a</code>, and <a href="https://github.com/redis/go-redis/tree/v9.24.1" rel="noopener">github.com/redis/go-redis/v9 v9.24.1</a>. Tag v0.1.1 depends on dalgo v0.102.6, record v0.1.5, and go-redis v9.24.0. <code>Adapter()</code> still reports the version string <code>&quot;0.1.0&quot;</code> on both. The short read program below compiled against current <code>main</code> on 8 December 2026. <code>Open</code> pings the server, so that program was not executed against a live Redis instance.</p>
+<h2 id="connecting">Connecting</h2>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">text</span><span class="codeblock-lang">Text</span></div><pre><code>go get github.com/dal-go/dalgo2redis</code></pre></div>
+<p><code>Open</code> and <code>OpenWithOptions</code> parse the URL with go-redis <code>ParseURL</code>, ping the server, and close that verification connection before returning. A URL go-redis rejects becomes the fixed error <code>invalid Redis connection URL</code>. A ping failure becomes <code>Redis connection failed; check endpoint, credentials and ACL</code>. Neither error includes the URL or the server&#x27;s text. The README says the same: the adapter never exposes connection URLs or server error text.</p>
+<p><a href="https://redis.io/docs/latest/develop/clients/connection-urls/" rel="noopener">Redis connection URLs</a> use <code>redis://</code> for plain TCP and <code>rediss://</code> for TLS. The path is the numeric database, as in <code>redis://user:password@host:6379/0</code>. The username is the ACL user. That page says a URL often contains a password, so treat it as a secret and keep it out of logs. The README says to put credentials in environment variables and to use a dedicated Redis ACL user restricted to the intended key patterns and read commands. The <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/security/acl/" rel="noopener">Redis ACL</a> documentation describes that limit: after authentication, a user can be restricted in the commands it may call and the keys it may touch, including a read-only command set and key patterns. The adapter&#x27;s allowlist is not a substitute for that ACL. A default Redis user that can run every command is wider than this client.</p>
+<p>For <code>rediss://</code>, go-redis v9.24.1 <code>ParseURL</code> sets a <code>tls.Config</code> with <code>MinVersion</code> TLS 1.2 and the URL host as <code>ServerName</code>. It sets <code>InsecureSkipVerify</code> only when the URL query contains <code>skip_verify</code>. The adapter does not replace that TLS config. Leave <code>skip_verify</code> unset when the certificate should be checked. The client also sets RESP protocol 2, disables client identity, disables retries (<code>MaxRetries</code> is <code>-1</code>), and sets dial, read, and write timeouts of five seconds. Each later read uses its own go-redis client, connects again, and owns at most one connection. The README says that reconnect costs more than reusing a pool, and that concurrent reads are admitted up to the pool or active-connection limit that was configured.</p>
+<p><code>OpenWithOptions</code> is the same open path plus <code>Options.ScanPrefix</code>. An empty prefix disables <code>SCAN</code>. The README says that value must come from a trusted operator or a server-owned resource, not from a browser request.</p>
+<h2 id="a-short-read-example">A short read example</h2>
+<p>The listing opens Redis, reads one string with <code>GET</code>, reads hash fields with <code>HMGET</code>, and loads the same key through <code>dal.DB</code>. The collection name is not a prefix: <code>Get</code> sends the record ID as the Redis key. It compiled against dalgo2redis commit <code>f9d7917279470bd6ef0fdf7ecdc1160da37f2204</code> on 8 December 2026. It was not executed, because <code>Open</code> pings Redis.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>package store
+
+import (
+	"context"
+	"errors"
+
+	"github.com/dal-go/dalgo/dal"
+	"github.com/dal-go/dalgo2redis"
+	"github.com/dal-go/record"
+)
+
+func ReadCustomer(ctx context.Context, rawURL string) (any, error) {
+	client, err := dalgo2redis.Open(ctx, rawURL)
+	if err != nil {
+		return nil, err
+	}
+	defer client.Close()
+
+	value, err := client.Query(ctx, "GET", "customer:42")
+	if err != nil {
+		return nil, err
+	}
+	if _, err = client.Query(ctx, "HMGET", "customer:42", "name", "email"); err != nil {
+		return nil, err
+	}
+
+	// The collection name is not prepended. The record ID is the Redis key.
+	loaded := record.NewRecordWithData(record.NewKeyWithID("customers", "customer:42"), map[string]any{})
+	if err = client.DB().Get(ctx, loaded); err != nil {
+		return nil, err
+	}
+	err = client.DB().RunReadwriteTransaction(ctx, func(context.Context, dal.ReadwriteTransaction) error {
+		return nil
+	})
+	if !errors.Is(err, dal.ErrNotSupported) {
+		return nil, err
+	}
+	return value, nil
+}</code></pre></div>
+<p><code>Get</code> maps a present string into the record data as <code>key</code> and <code>value</code>. A missing key is <code>dal.NewErrNotFoundByKey</code>. On dalgo v0.105.1, which current <code>main</code> requires, that error unwraps to <code>record.ErrRecordNotFound</code>. <code>Exists</code> sends <code>EXISTS</code> for that one key and returns true only when the integer result is <code>1</code>. <code>GetMulti</code> calls <code>Get</code> once per record and returns the first error, so it is not one <code>MGET</code> and it is not a snapshot. There is no write path: <code>RunReadwriteTransaction</code> returns <code>dal.ErrNotSupported</code> and does not run the callback.</p>
+<h2 id="allowed-commands">Allowed commands</h2>
+<p><code>Query</code> and <code>QueryNative</code> admit one command. The name is matched without regard to case. Anything outside the table is refused before network I/O, including <code>KEYS</code>, writes, scripts, administrative commands, <code>MULTI</code>/<code>EXEC</code>, and blocking reads. <code>ValidateCommand</code> is that check with <code>SCAN</code> disabled. <code>ValidateCommandWithOptions</code> is the same check with the client&#x27;s prefix.</p>
+<div class="article-table-wrap"><table class="article-table"><thead><tr><th>Command</th><th>Arguments the adapter accepts</th><th>What <code>Query</code> returns</th></tr></thead><tbody><tr><td><a href="https://redis.io/docs/latest/commands/get/" rel="noopener">GET</a></td><td>exactly one key</td><td>a Go string, or nil when the value is absent</td></tr><tr><td><a href="https://redis.io/docs/latest/commands/hget/" rel="noopener">HGET</a></td><td>one key and one field</td><td>a Go string, or nil when the field is absent</td></tr><tr><td><a href="https://redis.io/docs/latest/commands/zscore/" rel="noopener">ZSCORE</a></td><td>one key and one member</td><td>a Go string, or nil when the member is absent</td></tr><tr><td><a href="https://redis.io/docs/latest/commands/type/" rel="noopener">TYPE</a></td><td>exactly one key</td><td>a Go string</td></tr><tr><td><a href="https://redis.io/docs/latest/commands/ttl/" rel="noopener">TTL</a>, <a href="https://redis.io/docs/latest/commands/pttl/" rel="noopener">PTTL</a>, <a href="https://redis.io/docs/latest/commands/strlen/" rel="noopener">STRLEN</a>, <a href="https://redis.io/docs/latest/commands/hlen/" rel="noopener">HLEN</a>, <a href="https://redis.io/docs/latest/commands/llen/" rel="noopener">LLEN</a>, <a href="https://redis.io/docs/latest/commands/scard/" rel="noopener">SCARD</a>, <a href="https://redis.io/docs/latest/commands/zcard/" rel="noopener">ZCARD</a></td><td>exactly one key</td><td>an <code>int64</code></td></tr><tr><td><a href="https://redis.io/docs/latest/commands/hexists/" rel="noopener">HEXISTS</a></td><td>one key and one field</td><td>an <code>int64</code></td></tr><tr><td><a href="https://redis.io/docs/latest/commands/exists/" rel="noopener">EXISTS</a></td><td>1 to 128 keys</td><td>an <code>int64</code></td></tr><tr><td><a href="https://redis.io/docs/latest/commands/mget/" rel="noopener">MGET</a></td><td>1 to 128 keys</td><td>an array; a missing key stays a nil entry in that position</td></tr><tr><td><a href="https://redis.io/docs/latest/commands/hmget/" rel="noopener">HMGET</a></td><td>one key and at least one field</td><td>an array; a missing field stays a nil entry in that position</td></tr><tr><td><a href="https://redis.io/docs/latest/commands/scan/" rel="noopener">SCAN</a></td><td>a cursor, and optional MATCH, COUNT, and TYPE</td><td>only when <code>ScanPrefix</code> is set; the next section</td></tr></tbody></table></div>
+<p>Redis documents <a href="https://redis.io/docs/latest/commands/get/" rel="noopener">GET</a> as returning the string value of a key, nil when the key does not exist, and an error when the value is not a string. The README says Redis errors, including <code>WRONGTYPE</code> and an ACL denial, remain errors. The client replaces the server text with <code>Redis read failed; check command, key type and ACL</code>, unless the failure is the response budget or a context deadline. Bulk values on <code>Query</code> are Go strings. Integer replies are <code>int64</code>. <code>QueryNative</code> uses the same allowlist and returns a closed <code>NativeValue</code>: bulk bytes (including a SCAN cursor and key bytes) as base64, integers as decimal strings, <code>TYPE</code> as a string, and a missing value as JSON null. The README says ordinary JSON of the legacy Go strings cannot preserve arbitrary non-UTF-8 bytes.</p>
+<p>Every call accepts 1 to 128 arguments after the command name, and the sum of those strings, including the command name, must be at most 64 KiB. The call&#x27;s deadline is ten seconds, covering admission, connect, authentication, execution, and native conversion. A passed deadline is <code>context.DeadlineExceeded</code>.</p>
+<h2 id="scoped-scan">Scoped SCAN</h2>
+<p><code>SCAN</code> is off until <code>ScanPrefix</code> is set. The prefix is literal, including glob and backslash bytes: the client builds a <code>MATCH</code> of that prefix plus <code>*</code>, with <code>\</code>, <code>*</code>, <code>?</code>, <code>[</code>, and <code>]</code> escaped. A caller-supplied <code>MATCH</code> must be that exact pattern. The cursor must be a decimal <code>uint64</code>. <code>COUNT</code> must be from 1 to 1,000; an omitted <code>COUNT</code> becomes <code>100</code>. An optional <code>TYPE</code> is forwarded as a literal type selector. One call returns one page. The README says duplicate keys and empty non-terminal pages are preserved, and that this is not a snapshot.</p>
+<p><a href="https://redis.io/docs/latest/commands/scan/" rel="noopener">SCAN</a> is a cursor iterator. Redis says to start at cursor <code>0</code> and to continue with the cursor the server returns until that cursor is <code>0</code>. The reply is two elements: an unsigned 64-bit cursor, then an array of elements. Redis says a given element may be returned more than once, that a call may return zero elements, and that <code>COUNT</code> is a hint for how much work to do rather than a limit on the reply. The adapter does not truncate a page that exceeds 256 array elements or 1 MiB; that page fails. A malformed cursor, the wrong page shape, or any returned key outside the literal prefix fails the whole page. The README says whole-scan iteration limits belong to the caller.</p>
+<p>Redis ACL key patterns do not filter <code>SCAN</code> output by themselves. <code>ScanPrefix</code> scopes this enumeration only. It does not restrict <code>GET</code> or <code>MGET</code> keys, and it does not replace the ACL. An empty prefix, a prefix longer than 65,520 bytes, or a <code>SCAN</code> whose <code>MATCH</code> disagrees with the configured pattern is refused before I/O.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>client, err := dalgo2redis.OpenWithOptions(ctx, rawURL, dalgo2redis.Options{
+	ScanPrefix: "customer:",
+})
+if err != nil {
+	return err
+}
+defer client.Close()
+page, err := client.QueryNative(ctx, "SCAN", "0", "COUNT", "100")</code></pre></div>
+<h2 id="limits-and-safety">Limits and safety</h2>
+<p>These bounds are in the client, not optional advice:</p>
+<ul>
+<li>One command per call, from the allowlist above. <code>KEYS</code> and every write stay refused.</li>
+<li>At most 128 arguments and 64 KiB of command text.</li>
+<li>A ten-second deadline on the read, and five-second dial, read, and write timeouts on the driver options.</li>
+<li>RESP2 replies are read with a 1 MiB cap before length headers are given to the Redis driver. Nesting stops at 16 levels. An array stops at 256 elements. An oversized reply fails, closes that connection, and a later read can connect again.</li>
+<li><code>Query</code> strings and <code>int64</code> values are not a lossless encoding of arbitrary bytes. <code>QueryNative</code> is the tagged JSON form the README shows.</li>
+<li>Multi-key reads are not a snapshot across calls. <code>GetMulti</code> is a loop of <code>GET</code>.</li>
+<li><code>Close</code> cancels active reads and waits for them. A read that was only queued does not open after close. Cancelling one read closes that read&#x27;s driver, not every other read.</li>
+<li>Errors from <code>Open</code> and from a refused or failed read do not include the URL, credentials, or server error text.</li>
+</ul>
+<p>The README says to run <code>go test ./...</code> for the unit tests, and to set <code>REDIS_TEST_URL</code> to a disposable Redis database for integration tests. Those fixtures use unique keys and delete only those keys. The README says CI runs the tests against Redis 7.4. This page did not run that suite and did not point the example at a server.</p>
+<h2 id="upstash-rest-reads">Upstash REST reads</h2>
+<p><code>NewRESTClient(endpoint, dalgo2redis.RESTOptions)</code> is a second transport in the same module. It does not open TCP, and it does not send a request until <code>Query</code> or <code>QueryNative</code>. The endpoint must be an HTTPS origin without user info, path, query, or fragment. HTTP is accepted only with <code>InsecureLoopbackForTesting</code> and an IP loopback host. The request is a JSON array posted to the endpoint root with <code>Authorization: Bearer</code> and <code>Upstash-Response-Format: resp2</code>. The client does not send <code>Upstash-Encoding</code>, does not put the token in the query string, and does not follow redirects. The <a href="https://upstash.com/docs/redis/features/restapi" rel="noopener">Upstash REST API</a> is the service contract the README cites.</p>
+<p>The same command allowlist, flat-key <code>DB</code>, native values, and SCAN checks apply. JSON arguments and <code>ScanPrefix</code> must be valid UTF-8. The encoded command must fit 64 KiB. The reply must be one RESP2 frame inside the same 1 MiB, 256-element, and depth-16 limits. TLS verification stays on, with a minimum of TLS 1.2; a transport that sets <code>InsecureSkipVerify</code> is rejected. The default deadline is ten seconds. At most four requests run at once. <code>Close</code> cancels those requests and closes idle connections. It does not close a TCP client&#x27;s pool.</p>
+<p>The README says only read commands are implemented. Upstash can write and can run <code>MULTI</code>/<code>EXEC</code>; this client adds neither. It also says Upstash&#x27;s default read-only token can deny <code>SCAN</code> and <code>KEYS</code>, so enumeration needs a separate scoped token, and the client will not fall back to <code>KEYS</code> or an admin token. The module&#x27;s REST tests use local HTTP fixtures. The README says those tests do not establish hosted Upstash authentication, quota behavior, CORS, or an installed CLI.</p>
+<h2 id="how-it-fits-the-other-adapters">How it fits the other adapters</h2>
+<p><code>client.DB()</code> is a <code>dal.DB</code> for one flat namespace: the numeric database in the URL. Record IDs are exact Redis keys. Collection names do not add a prefix. <code>Get</code>, <code>Exists</code>, and <code>GetMulti</code> are the record reads. Structured queries, both transaction callbacks, and schema discovery stop at <code>dal.ErrNotSupported</code> or at <code>Schema()</code> returning <code>nil</code>.</p>
+<p>Choose <a href="/adapters/dalgo2sqlite/">dalgo2sqlite</a> when the database should be an in-process SQLite file or memory database, including writes, schema, and DDL. Choose <a href="/adapters/dalgo2postgres/">dalgo2postgres</a> when the service needs a PostgreSQL server and SQL writes. Choose <a href="/adapters/dalgo2mongodb/">dalgo2mongodb</a> when the data is MongoDB documents and the program only needs to read them. Choose <a href="https://github.com/dal-go/dalgo2firestore" rel="noopener">dalgo2firestore</a> when the product is Cloud Firestore; <a href="/articles/go-firestore-tutorial/">Firestore in Go: CRUD and transactions with DALgo</a> is that walkthrough. <a href="/articles/switch-postgres-to-firestore/">Switching between PostgreSQL and Firestore in Go</a> shows the same record calls on two stores that do support writes. This Redis client will not.</p>
+<p>DALgo does not hide every engine difference. The allowlist, the missing snapshot, and the refused writes are part of this adapter, not a generic Redis client. A program that needs the rest of the command set should call <a href="https://github.com/redis/go-redis" rel="noopener">go-redis</a> itself. <a href="/articles/when-to-use-dalgo/">When to use DALgo, and when not to</a> is the wider limit list.</p>
+<h2 id="capability-summary">Capability summary</h2>
+<p>The <a href="/adapters/#adapter-redis">adapter matrix</a> is the inventory. For the Go runtime it marks Read supported (&quot;Flat string-namespace point reads and bounded native read command allowlist&quot;), Queries partial, and Write, Transactions, and Schema discovery not implemented. The query cell says the bounded native read allowlist includes <code>ZSCORE</code> and literal-prefix <code>SCAN</code>, that <code>COUNT</code> is a hint, that pages can be empty or repeat keys, and that there is no SQL, structured query, or whole-scan snapshot guarantee. Those cells are marked source-reviewed, with execution unverified. The Go limits text on that row includes: &quot;No SQL/TugQL/structured queries, writes, schema or transactions.&quot; It also says the cited source &quot;is a public unmerged branch revision&quot; and that a tagged release is a separate fact. That inventory cites commit <code>5a0bddba46205de08afb1493914e027d2c789b83</code>. This page does not add capabilities to the row. Separately, the repository has tags <a href="https://github.com/dal-go/dalgo2redis/tree/v0.1.0" rel="noopener">v0.1.0</a> and <a href="https://github.com/dal-go/dalgo2redis/tree/v0.1.1" rel="noopener">v0.1.1</a>, and current <code>main</code> is the commit named above. The same matrix has a TypeScript row for <code>@dalgo/dalgo2redis-resp</code>. That package is not this Go module.</p>
+<h2 id="faq">FAQ</h2>
+<h3 id="what-is-dalgo2redis">What is dalgo2redis?</h3>
+<p>dalgo2redis is the read-only Redis adapter for DALgo in Go. It opens a <code>redis://</code> or <code>rediss://</code> URL and runs an allowlist of native read commands. It does not translate SQL and it does not support writes. The module is <a href="https://github.com/dal-go/dalgo2redis" rel="noopener"><code>github.com/dal-go/dalgo2redis</code></a>.</p>
+<h3 id="can-dalgo2redis-insert-update-or-delete-keys">Can dalgo2redis insert, update, or delete keys?</h3>
+<p>No. The adapter is read-only. Writes are not supported. <code>RunReadwriteTransaction</code> returns <code>dal.ErrNotSupported</code>. Commands outside the read allowlist, including <code>SET</code>, <code>DEL</code>, and <code>KEYS</code>, are refused before the client sends them.</p>
+<h3 id="how-do-i-open-redis-from-go-with-this-adapter">How do I open Redis from Go with this adapter?</h3>
+<p>Call <code>dalgo2redis.Open(ctx, url)</code> or <code>dalgo2redis.OpenWithOptions</code> when a trusted <code>ScanPrefix</code> should enable one-page <code>SCAN</code>. Use <code>redis://</code> for the numeric database and <code>rediss://</code> for TLS. Keep the URL in an environment variable, and use a dedicated Redis ACL user limited to the read commands and key patterns you intend. <code>Open</code> pings the server. Close the client when finished.</p>
+<h3 id="does-this-client-list-every-redis-key">Does this client list every Redis key?</h3>
+<p>No. <code>SCAN</code> runs only when <code>ScanPrefix</code> is set, and each call returns one page under that literal prefix. An empty prefix disables <code>SCAN</code>. <code>KEYS</code> is refused. Redis documents <code>SCAN</code> as a cursor with a <code>COUNT</code> hint, not as a snapshot, and the adapter fails a page that breaks its size, shape, or prefix checks.</p>
+<h3 id="when-should-i-use-this-adapter-instead-of-sqlite-postgresql-or-mongodb">When should I use this adapter instead of SQLite, PostgreSQL, or MongoDB?</h3>
+<p>Use dalgo2redis when the data is already in Redis and the Go code needs allowlisted reads, or <code>Get</code> / <code>Exists</code> / <code>GetMulti</code> of string values, through DALgo. Use <a href="/adapters/dalgo2sqlite/">dalgo2sqlite</a> for an in-process SQL database with writes. Use <a href="/adapters/dalgo2postgres/">dalgo2postgres</a> for a PostgreSQL server. Use <a href="/adapters/dalgo2mongodb/">dalgo2mongodb</a> to read MongoDB documents. Write operations belong on the adapters that implement them, not on this one.</p>
+<h2 id="sources">Sources</h2>
+<p>Public module documentation and source, checked on 8 December 2026.</p>
+<ul>
+<li><a href="https://github.com/dal-go/dalgo2redis" rel="noopener">dal-go/dalgo2redis</a> current <code>main</code> commit <code>f9d7917279470bd6ef0fdf7ecdc1160da37f2204</code>, and tag <a href="https://github.com/dal-go/dalgo2redis/tree/v0.1.1" rel="noopener">v0.1.1</a> (commit <code>1744410dd590136e82fd87973dcad2b8df5cefb9</code>). The <a href="https://github.com/dal-go/dalgo2redis/compare/v0.1.1...main" rel="noopener">compare</a> changes <code>go.mod</code>, <code>go.sum</code>, and <code>renovate.json</code> only. Public APIs cited: <code>Open</code>, <code>OpenWithOptions</code>, <code>Query</code>, <code>QueryNative</code>, <code>ValidateCommand</code>, <code>DB</code>, <code>Get</code>, <code>Exists</code>, <code>GetMulti</code>, <code>RunReadonlyTransaction</code>, <code>RunReadwriteTransaction</code>, <code>ExecuteQueryToRecordsReader</code>, <code>ExecuteQueryToRecordsetReader</code>, <code>Schema</code>, <code>Close</code>, and <code>NewRESTClient</code>. License: <a href="https://github.com/dal-go/dalgo2redis/blob/main/LICENSE" rel="noopener">Apache License 2.0</a>.</li>
+<li><a href="https://github.com/dal-go/dalgo" rel="noopener">dal-go/dalgo</a> v0.105.1 on current <code>main</code> (v0.102.6 on tag v0.1.1). <code>NewDB</code> wraps a <code>Backend</code> and adds a write pipeline only when that backend implements <code>WriteSession</code>; this adapter&#x27;s backend does not. DALgo license: <a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT</a>.</li>
+<li><a href="https://github.com/redis/go-redis/tree/v9.24.1" rel="noopener">github.com/redis/go-redis/v9</a> v9.24.1, including <a href="https://github.com/redis/go-redis/blob/v9.24.1/options.go" rel="noopener"><code>ParseURL</code></a> for <code>redis://</code>, <code>rediss://</code>, the database path, and TLS. Tag v0.1.1 imports v9.24.0.</li>
+<li><a href="https://redis.io/docs/latest/" rel="noopener">Redis documentation</a>: <a href="https://redis.io/docs/latest/develop/get-started/" rel="noopener">quick start</a>, <a href="https://redis.io/docs/latest/develop/clients/connection-urls/" rel="noopener">connection URLs</a>, <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/security/acl/" rel="noopener">ACL</a>, <a href="https://redis.io/docs/latest/develop/reference/protocol-spec/" rel="noopener">RESP</a>, <a href="https://redis.io/docs/latest/commands/get/" rel="noopener">GET</a>, and <a href="https://redis.io/docs/latest/commands/scan/" rel="noopener">SCAN</a>.</li>
+<li><a href="https://upstash.com/docs/redis/features/restapi" rel="noopener">Upstash REST API</a>, cited by the module README for the HTTP command contract.</li>
+<li><a href="/adapters/">Adapter matrix</a> Redis row, including the Go limits that cite commit <code>5a0bddba46205de08afb1493914e027d2c789b83</code>.</li>
+</ul>
+  </div>
+  <aside class="article-related"><h2>More adapter pages</h2><ul><li><a href="/adapters/dalgo2sqlite/">SQLite in Go with DALgo: the dalgo2sqlite adapter</a></li>
+<li><a href="/adapters/dalgo2mongodb/">MongoDB in Go with DALgo: the dalgo2mongodb adapter</a></li>
+<li><a href="/adapters/dalgo2postgres/">PostgreSQL in Go with DALgo: the dalgo2postgres adapter</a></li></ul></aside>
+  <p class="article-source">Source file: <a href="https://github.com/dal-go/dalgo-io/blob/main/content/adapters/dalgo2redis.md"><code>content/adapters/dalgo2redis.md</code></a></p>
+</article>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Redis in Go with DALgo: the dalgo2redis adapter (read-only)","description":"Golang Redis with DALgo: the read-only dalgo2redis adapter opens a Redis URL in Go and runs allowlisted key-value reads. Writes are not supported.","datePublished":"2026-12-08","dateModified":"2026-12-08","inLanguage":"en","mainEntityOfPage":"https://dalgo.io/adapters/dalgo2redis/","dependencies":"Go","codeRepository":"https://github.com/dal-go/dalgo2redis","author":{"@type":"Organization","name":"DALgo contributors","url":"https://dalgo.io/"},"publisher":{"@type":"Organization","name":"DALgo","url":"https://dalgo.io/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DALgo","item":"https://dalgo.io/"},{"@type":"ListItem","position":2,"name":"Adapters","item":"https://dalgo.io/adapters/"},{"@type":"ListItem","position":3,"name":"Redis in Go with DALgo: the dalgo2redis adapter (read-only)","item":"https://dalgo.io/adapters/dalgo2redis/"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is dalgo2redis?","acceptedAnswer":{"@type":"Answer","text":"dalgo2redis is the read-only Redis adapter for DALgo in Go. It opens a redis:// or rediss:// URL and runs an allowlist of native read commands. It does not translate SQL and it does not support writes. The module is github.com/dal-go/dalgo2redis."}},{"@type":"Question","name":"Can dalgo2redis insert, update, or delete keys?","acceptedAnswer":{"@type":"Answer","text":"No. The adapter is read-only. Writes are not supported. RunReadwriteTransaction returns dal.ErrNotSupported. Commands outside the read allowlist, including SET, DEL, and KEYS, are refused before the client sends them."}},{"@type":"Question","name":"How do I open Redis from Go with this adapter?","acceptedAnswer":{"@type":"Answer","text":"Call dalgo2redis.Open(ctx, url) or dalgo2redis.OpenWithOptions when a trusted ScanPrefix should enable one-page SCAN. Use redis:// for the numeric database and rediss:// for TLS. Keep the URL in an environment variable, and use a dedicated Redis ACL user limited to the read commands and key patterns you intend. Open pings the server. Close the client when finished."}},{"@type":"Question","name":"Does this client list every Redis key?","acceptedAnswer":{"@type":"Answer","text":"No. SCAN runs only when ScanPrefix is set, and each call returns one page under that literal prefix. An empty prefix disables SCAN. KEYS is refused. Redis documents SCAN as a cursor with a COUNT hint, not as a snapshot, and the adapter fails a page that breaks its size, shape, or prefix checks."}},{"@type":"Question","name":"When should I use this adapter instead of SQLite, PostgreSQL, or MongoDB?","acceptedAnswer":{"@type":"Answer","text":"Use dalgo2redis when the data is already in Redis and the Go code needs allowlisted reads, or Get / Exists / GetMulti of string values, through DALgo. Use dalgo2sqlite for an in-process SQL database with writes. Use dalgo2postgres for a PostgreSQL server. Use dalgo2mongodb to read MongoDB documents. Write operations belong on the adapters that implement them, not on this one."}}]}</script>
+</main>
+
+
+<footer class="AppFooter">
+  <div class="container AppFooter-inner">
+    <ul role="list">
+      <li>&copy; <span id="year">2026</span> DALgo contributors</li>
+      <li><a href="/">DALgo</a></li>
+      <li><a href="/articles/">Articles</a></li>
+      <li><a href="/tugql/">TugQL</a></li>
+      <li><a href="https://github.com/dal-go/dalgo" rel="noopener">Core repo</a></li>
+      <li><a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT License</a></li>
+      <li><a href="/privacy/">Privacy</a></li>
+    </ul>
+    <span class="AppFooter-tag">Open-source documentation site. No accounts, no advertising.</span>
+  </div>
+<nav class="topic-footer container" data-topic-footer aria-label="Documentation"><a href="/go/">DALgo for Go</a><a href="/typescript/">DALgo for TypeScript</a><a href="/quickstart/">Quick Start</a><a href="/adapters/">Adapters and runtime support</a><a href="/why/">Why DALgo</a><a href="/collections/">Typed collections</a><a href="/interfaces/">Interfaces</a><a href="/queries/">Queries and schema</a><a href="/film/">DALgo films</a><a href="/datatug/">DALgo and DataTug</a><a href="/about/tech-stack/">Technology behind DALgo</a><a href="/faq/">DALgo FAQ</a><a href="/articles/">Articles</a><a href="/tugql/">TugQL</a></nav></footer>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+<div class="site-feedback"><button type="button" data-feedback-launcher aria-haspopup="dialog" hidden><svg class="feedback-mark" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#d4ef83"/><path d="M18 46 46 18M20 18h26v26" fill="none" stroke="#202c2a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>Suggest an improvement</button></div>
+<script id="site-feedback-widget" src="https://improveit.now/widget.js" data-space="ao58m" data-app="53707531c1e1120447e7673109bb6538" data-lang="en" data-color="#0d63e9" data-launcher="hidden" defer></script>
+<script src="/feedback.js" defer></script>
+</body>
+</html>
