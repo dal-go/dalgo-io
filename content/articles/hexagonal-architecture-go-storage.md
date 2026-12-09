@@ -248,7 +248,7 @@ That test passed in the check above. It shows a missing id, one save, and one re
 
 The boundary has a practical consequence. Each `Save` starts its own transaction. Two notes that must commit together need one callback, either as a single port method that writes both, or as domain code that accepts `dal.DB`, calls `RunReadwriteTransaction` once, and uses `SaveNote` on the `dal.ReadwriteSession`. The second form is why the session interfaces exist separately from `NoteStore`. Side effects that must happen once, such as sending mail, stay outside a callback an adapter may run more than once. The transactions page records where Firestore and the in-memory Firestore profile retry.
 
-A transaction stays on the adapter that started it. Opening Postgres in one `main` and Firestore in another is a swap of adapters, which [Switching between PostgreSQL and Firestore](/articles/switch-postgres-to-firestore/) walks through, including schema, joins, and transaction differences. It is not one transaction across both.
+A transaction stays on the adapter that started it. Opening Postgres in one `main` and Firestore in another is a swap of adapters, which [Switching between PostgreSQL and Firestore](/articles/switch-postgres-to-firestore/) walks through, including schema, joins, and transaction differences. It is not one transaction across both. A process that keeps both databases open, and starts a separate transaction on each, is [Using multiple databases in one Go service with DALgo](/articles/multi-database-go/).
 
 ## Where a SQL library still fits
 

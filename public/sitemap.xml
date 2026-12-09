@@ -76,6 +76,9 @@
     <loc>https://dalgo.io/articles/hexagonal-architecture-go-storage/</loc>
   </url>
   <url>
+    <loc>https://dalgo.io/articles/multi-database-go/</loc>
+  </url>
+  <url>
     <loc>https://dalgo.io/articles/switch-postgres-to-firestore/</loc>
   </url>
   <url>

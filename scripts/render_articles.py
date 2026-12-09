@@ -400,11 +400,12 @@ ARTICLE_GROUPS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
     (
         "transactions-and-patterns",
         "Transactions and patterns",
-        "Transactions as a closure, a repository in front of storage, storage as a port, and tests without a database server.",
+        "Transactions as a closure, a repository in front of storage, storage as a port, several databases in one service, and tests without a database server.",
         (
             "go-database-transactions",
             "go-repository-pattern",
             "hexagonal-architecture-go-storage",
+            "multi-database-go",
             "test-go-without-database-mocks",
         ),
     ),
