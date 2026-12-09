@@ -212,7 +212,7 @@ Use a read-only transaction when the work only reads and must not write. Postgre
 
 ### Does the same DALgo function run on every database?
 
-It runs on adapters that implement the method. `RenameUser` ran on `dalgo2memory` with `SingleWriterProfile` and `FirestoreProfile`. `dalgo2sql` and `dalgo2firestore` implement both transaction methods, with the commit, rollback, and retry rules above. An adapter that cannot run a transaction returns an error such as `dal.ErrNotSupported` instead. The [adapter matrix](/adapters/) is the list.
+It runs on adapters that implement the method. `RenameUser` ran on `dalgo2memory` with `SingleWriterProfile` and `FirestoreProfile`. `dalgo2sql` and `dalgo2firestore` implement both transaction methods, with the commit, rollback, and retry rules above. An adapter that cannot run a transaction returns an error such as `dal.ErrNotSupported` instead. The [adapter matrix](/adapters/) is the list. Holding two databases in one service, each with its own transaction, is [Using multiple databases in one Go service with DALgo](/articles/multi-database-go/).
 
 ## Sources
 

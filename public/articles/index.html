@@ -94,7 +94,7 @@
     </section>
 <section class="article-group" id="transactions-and-patterns">
       <h2>Transactions and patterns</h2>
-      <p>Transactions as a closure, a repository in front of storage, storage as a port, and tests without a database server.</p>
+      <p>Transactions as a closure, a repository in front of storage, storage as a port, several databases in one service, and tests without a database server.</p>
       <div class="article-list">
       <a class="Box article-card" href="/articles/go-database-transactions/">
         <time class="article-date" datetime="2026-12-02">2 December 2026</time>
@@ -110,6 +110,11 @@
         <time class="article-date" datetime="2026-12-04">4 December 2026</time>
         <h3>Hexagonal architecture in Go: storage as a port</h3>
         <p>Storage is a port in a Go service. The port can be a repository interface or dal.DB, and DALgo adapters are the implementations wired in main and swapped in tests.</p>
+      </a>
+<a class="Box article-card" href="/articles/multi-database-go/">
+        <time class="article-date" datetime="2026-12-09">9 December 2026</time>
+        <h3>Using multiple databases in one Go service with DALgo</h3>
+        <p>One Go service can open several databases at once. Each adapter returns a dal.DB, a repository is routed to the handle it needs, and a transaction stays on that one database.</p>
       </a>
 <a class="Box article-card" href="/articles/test-go-without-database-mocks/">
         <time class="article-date" datetime="2026-11-30">30 November 2026</time>

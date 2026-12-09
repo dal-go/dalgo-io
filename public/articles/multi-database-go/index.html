@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<script src="/theme.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Using multiple databases in one Go service with DALgo — DALgo</title>
+<meta name="description" content="How a Go service uses multiple databases with DALgo: one dal.DB per adapter, repositories routed to each, and a transaction that stays on a single database." />
+<link rel="canonical" href="https://dalgo.io/articles/multi-database-go/" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
+<meta property="og:title" content="Using multiple databases in one Go service with DALgo — DALgo" />
+<meta property="og:description" content="How a Go service uses multiple databases with DALgo: one dal.DB per adapter, repositories routed to each, and a transaction that stays on a single database." />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://dalgo.io/articles/multi-database-go/" />
+<meta property="article:published_time" content="2026-12-09" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%230d1117'/><text x='50%25' y='52%25' text-anchor='middle' dominant-baseline='middle' font-family='ui-monospace,monospace' font-size='28' font-weight='700' fill='%232f81f7'>d/</text></svg>" />
+<link rel="stylesheet" href="/styles.css" />
+<script src="/analytics.js" defer></script>
+<link rel="stylesheet" href="/theme.css" />
+<script src="/site.js" defer></script>
+</head>
+<body>
+
+<header class="AppHeader" role="banner">
+  <div class="AppHeader-inner">
+    <a class="AppHeader-brand" href="/" aria-label="DALgo home">
+      <span class="AppHeader-brand-mark" aria-hidden="true">
+        <span class="brand-dal">DAL</span><span class="brand-go">go</span>
+      </span>
+    </a>
+
+
+
+    <nav class="AppHeader-nav" aria-label="Documentation"><a href="/go/">Go</a><a href="/typescript/">TypeScript</a><a href="/adapters/">Adapters</a><a href="/quickstart/">Quick Start</a></nav>
+
+    <div class="AppHeader-actions"><label class="theme-control" data-theme-control hidden><span aria-hidden="true">◐</span><select data-theme-switch aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+
+    </div>
+  </div>
+</header>
+
+<main id="top">
+<article class="article">
+  <header class="article-header">
+    <p class="article-kicker"><a href="/articles/">Articles</a></p>
+    <h1>Using multiple databases in one Go service with DALgo</h1>
+    <p class="article-meta"><time datetime="2026-12-09">9 December 2026</time></p>
+    <p class="article-standfirst">One Go service can open several databases at once. Each adapter returns a dal.DB, a repository is routed to the handle it needs, and a transaction stays on that one database.</p>
+  </header>
+  <nav class="Box toc" aria-label="On this page"><strong>On this page</strong><ol><li><a href="#when-several-databases-make-sense">When several databases make sense</a></li>
+<li><a href="#two-handles-in-plain-go">Two handles in plain Go</a></li>
+<li><a href="#one-interface-one-handle-per-database">One interface, one handle per database</a></li>
+<li><a href="#a-transaction-belongs-to-one-database">A transaction belongs to one database</a></li>
+<li><a href="#read-only-adapters">Read-only adapters</a></li>
+<li><a href="#testing-with-the-in-memory-adapter">Testing with the in-memory adapter</a></li>
+<li><a href="#faq">FAQ</a></li>
+<li><a href="#sources">Sources</a></li></ol></nav>
+  <div class="article-prose">
+<p>A <a href="/articles/go-database-abstraction-layer/">database abstraction layer</a> is a library that sits between application code and a database, so the program can store and load records without calling one vendor&#x27;s client. DAL is short for database abstraction layer. <a href="/">DALgo</a> is an <a href="https://github.com/dal-go/dalgo" rel="noopener">open-source</a> database abstraction layer for <a href="https://go.dev/" rel="noopener">Go</a> and TypeScript; the Go module production services import is <a href="https://github.com/dal-go/dalgo" rel="noopener"><code>github.com/dal-go/dalgo</code></a>. An adapter is the package that implements that interface for one store; the inventory of adapters is <a href="/adapters/">/adapters/</a>. A transaction is a group of reads and writes that one database applies together or not at all, which <a href="/articles/go-database-transactions/">Database transactions in Go</a> describes for DALgo and for <a href="https://pkg.go.dev/database/sql" rel="noopener"><code>database/sql</code></a>. <a href="https://en.wikipedia.org/wiki/SQL" rel="noopener">SQL</a>, short for Structured Query Language, is the query language of a relational database. An <a href="https://en.wikipedia.org/wiki/Object%E2%80%93relational_mapping" rel="noopener">ORM</a>, short for object-relational mapper, is a library that turns language objects into rows of a relational database and back. <a href="https://en.wikipedia.org/wiki/Create,_read,_update_and_delete" rel="noopener">CRUD</a>, short for create, read, update, and delete, names the four record operations.</p>
+<p>This page is for a Go service that keeps several databases open at once: PostgreSQL for relational rows, Firestore or another store beside it, SQLite or the in-memory adapter for a local run or a test. <a href="/articles/switch-postgres-to-firestore/">Switching between PostgreSQL and Firestore in Go without rewriting business code</a> is the other shape, where one repository moves from one store to the other. <a href="/articles/hexagonal-architecture-go-storage/">Hexagonal architecture in Go: storage as a port</a> is how a repository stays a port while <code>main</code> plugs the adapters in. <a href="/articles/test-go-without-database-mocks/">Testing Go code without a database</a> compares the in-memory adapter with a hand-written fake, a generated mock, and a real database. The shortest program is the <a href="/quickstart/">quick start</a>. Short product answers are the <a href="/faq/">FAQ</a>. The wider set of notes is the <a href="/articles/">articles index</a>.</p>
+<h2 id="when-several-databases-make-sense">When several databases make sense</h2>
+<p>A service picks up a second database when the data has two homes. Orders, invoices, and the constraints between them belong in a relational database such as PostgreSQL. A session, a presence flag, or a document that the team already keeps in Cloud Firestore belongs in that store. A lookup the service only reads may already live in MongoDB or Redis. Local development and tests add a practical pair: the same service struct opened on SQLite, or on the in-memory adapter, while production opens PostgreSQL.</p>
+<p>Those are several databases in one process. Each one has its own connection lifetime, its own schema, and its own transaction. The Go overview of the single handle is <a href="/go/">/go/</a>, and the handle&#x27;s types are <a href="/interfaces/">/interfaces/</a>. <a href="/articles/when-to-use-dalgo/">When to use DALgo, and when not to</a> is the limit list for the layer itself: a service whose product is one engine&#x27;s own query language can stay on that engine&#x27;s driver.</p>
+<h2 id="two-handles-in-plain-go">Two handles in plain Go</h2>
+<p>Go&#x27;s standard library answers &quot;multiple databases&quot; with multiple handles. <a href="https://pkg.go.dev/database/sql#Open" rel="noopener"><code>sql.Open</code></a> opens a database specified by its driver name and a driver-specific data source name, usually a database name plus connection information. The <a href="https://pkg.go.dev/database/sql#DB" rel="noopener"><code>DB</code></a> it returns is a handle representing a pool of zero or more underlying connections, safe for concurrent use by multiple goroutines. The same documentation says the returned <code>DB</code> maintains its own pool of idle connections, and that <code>Open</code> should be called just once. That &quot;once&quot; is once per pool: the handle opens and closes connections as the program works. A second database is a second data source, so it is a second <code>Open</code> and a second <code>*sql.DB</code>, with its own pool. The <a href="https://go.dev/doc/database/open-handle" rel="noopener">opening a database handle</a> page describes that handle. The standard library ships no drivers; <code>Open</code>&#x27;s documentation points at the third-party list.</p>
+<p>A transaction is also per handle. <a href="https://pkg.go.dev/database/sql#DB.BeginTx" rel="noopener"><code>BeginTx</code></a> is a method on <code>*sql.DB</code>: <code>func (db *DB) BeginTx(ctx context.Context, opts *TxOptions) (*Tx, error)</code>. It starts a transaction, and the context is used until that transaction is committed or rolled back. The <a href="https://go.dev/doc/database/execute-transactions" rel="noopener">Executing transactions</a> page is the workflow: begin, do the work on the <code>*sql.Tx</code>, then <code>Commit</code> or <code>Rollback</code>. Calling <code>BeginTx</code> on the orders handle starts the orders transaction. Calling it on the sessions handle starts a different one.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>orders, err := sql.Open(driverName, ordersDSN)
+if err != nil {
+	return err
+}
+sessions, err := sql.Open(driverName, sessionsDSN)
+if err != nil {
+	return err
+}
+orderTx, err := orders.BeginTx(ctx, nil)
+if err != nil {
+	return err
+}
+defer orderTx.Rollback()</code></pre></div>
+<p><code>driverName</code> is the name the imported driver registers. This snippet follows those signatures and was not executed: the check for this page did not import a <code>database/sql</code> driver. A document store adds that product&#x27;s own client beside the <code>*sql.DB</code>. The Firestore package overview says to create a client with a project ID, and <a href="https://pkg.go.dev/cloud.google.com/go/firestore#NewClient" rel="noopener"><code>firestore.NewClient</code></a> &quot;creates a new Firestore client that uses the given project.&quot; The service then holds a <code>*sql.DB</code> and a <code>*firestore.Client</code>. They are different types, so each function names the one it uses.</p>
+<p>That is a sound shape. The cost is that every repository learns the type of its store. An orders function that takes <code>*sql.DB</code> cannot be called with the Firestore client, and a test that wants an in-memory stand-in writes a second implementation. DALgo keeps the two handles and gives them one type.</p>
+<h2 id="one-interface-one-handle-per-database">One interface, one handle per database</h2>
+<p><a href="https://pkg.go.dev/github.com/dal-go/dalgo/dal#DB" rel="noopener"><code>dal.DB</code></a> is the caller-facing handle. An adapter implements <a href="https://pkg.go.dev/github.com/dal-go/dalgo/dal" rel="noopener"><code>dal.Backend</code></a>, and its constructor passes that backend to <code>dal.NewDB</code>, which returns a <code>dal.DB</code>. The core README says most applications should accept <code>dal.DB</code>, <code>dal.ReadSession</code>, or <code>dal.ReadwriteSession</code> rather than a concrete adapter type. Reads are on <code>dal.DB</code> because it includes <code>dal.ReadSession</code>. Writes are on <code>dal.WriteSession</code>, which a plain <code>dal.DB</code> is not, so a typed write is reached from the transaction callback. Two databases are two values of that same interface. A repository stores the one it was given.</p>
+<p>The adapters below are separate constructors. <a href="https://github.com/dal-go/dalgo2sqlite" rel="noopener"><code>dalgo2sqlite</code></a> and <a href="https://github.com/dal-go/dalgo2postgres" rel="noopener"><code>dalgo2postgres</code></a> are their own modules, documented on <a href="/adapters/dalgo2sqlite/">the SQLite adapter page</a> and <a href="/adapters/dalgo2postgres/">the PostgreSQL adapter page</a>. <a href="https://github.com/dal-go/dalgo/tree/v0.105.2/adapters/dalgo2memory" rel="noopener"><code>dalgo2memory</code></a> lives in the core module. <a href="https://github.com/dal-go/dalgo2firestore" rel="noopener"><code>dalgo2firestore</code></a> is a separate module; <a href="/articles/go-firestore-tutorial/">Firestore in Go: CRUD and transactions with DALgo</a> is the walkthrough. The Go module is <a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT-licensed</a>.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>package store
+
+import (
+	"context"
+
+	"cloud.google.com/go/firestore"
+	"github.com/dal-go/dalgo/adapters/dalgo2memory"
+	"github.com/dal-go/dalgo/dal"
+	"github.com/dal-go/dalgo/dbschema"
+	"github.com/dal-go/dalgo/ddl"
+	"github.com/dal-go/dalgo2firestore"
+	"github.com/dal-go/dalgo2postgres"
+	"github.com/dal-go/dalgo2sql"
+	"github.com/dal-go/dalgo2sqlite"
+	"github.com/dal-go/record"
+)
+
+// Order is the relational record. SQL adapters write the exported field
+// names as column names. The id is the record key, not a field of Order.
+type Order struct {
+	SKU string
+	Qty int
+}
+
+func (Order) CollectionName() string { return "orders" }
+
+// Orders is a session-less handle. Reads take a dal.ReadSession.
+// Writes take a dal.WriteSession, which a plain dal.DB is not.
+var Orders = dal.CollectionOf[string, Order]()
+
+// Session is the record in the second database.
+type Session struct {
+	UserID string
+}
+
+func (Session) CollectionName() string { return "sessions" }
+
+var Sessions = dal.CollectionOf[string, Session]()
+
+// OrderRepo is the port for the orders database.
+type OrderRepo struct {
+	db dal.DB
+}
+
+// NewOrderRepo binds the orders port to one dal.DB.
+func NewOrderRepo(db dal.DB) OrderRepo { return OrderRepo{db: db} }
+
+// Save writes one order inside a transaction on this repository's database.
+func (r OrderRepo) Save(ctx context.Context, id string, order Order) error {
+	return r.db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		return Orders.SetByID(ctx, tx, id, order)
+	})
+}
+
+// Get reads one order. A dal.DB satisfies dal.ReadSession.
+func (r OrderRepo) Get(ctx context.Context, id string) (Order, error) {
+	return Orders.GetData(ctx, r.db, id)
+}
+
+// SessionRepo is the port for the sessions database.
+type SessionRepo struct {
+	db dal.DB
+}
+
+// NewSessionRepo binds the sessions port to one dal.DB.
+func NewSessionRepo(db dal.DB) SessionRepo { return SessionRepo{db: db} }
+
+// Save writes one session inside a transaction on this repository's database.
+func (r SessionRepo) Save(ctx context.Context, id string, session Session) error {
+	return r.db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		return Sessions.SetByID(ctx, tx, id, session)
+	})
+}
+
+// Get reads one session.
+func (r SessionRepo) Get(ctx context.Context, id string) (Session, error) {
+	return Sessions.GetData(ctx, r.db, id)
+}
+
+// Service holds one repository per database.
+type Service struct {
+	Orders   OrderRepo
+	Sessions SessionRepo
+}
+
+// NewService routes each repository to its own database.
+func NewService(orders, sessions dal.DB) Service {
+	return Service{
+		Orders:   NewOrderRepo(orders),
+		Sessions: NewSessionRepo(sessions),
+	}
+}
+
+// Missing reports a not-found read. The sentinel lives in github.com/dal-go/record.
+func Missing(err error) bool {
+	return record.IsNotFound(err)
+}
+
+// OpenOrdersSQLite opens the orders database as a SQLite file.
+// The caller closes the returned database.
+func OpenOrdersSQLite(path string) (*dalgo2sqlite.Database, error) {
+	return dalgo2sqlite.NewDatabaseWithOptions(path, dal.NewSchema(nil, nil), dalgo2sql.DbOptions{
+		StructuredQueryDialect: "sqlite",
+		Recordsets: map[string]*dalgo2sql.Recordset{
+			"orders": dalgo2sql.NewRecordset("orders", dalgo2sql.Table, []dal.FieldRef{dal.Field("id")}),
+		},
+	})
+}
+
+// EnsureOrdersTable creates the SQL table the orders repository writes.
+func EnsureOrdersTable(ctx context.Context, db dal.DB) error {
+	return ddl.CreateCollection(ctx, db, dbschema.CollectionDef{
+		Name: "orders",
+		Fields: []dbschema.FieldDef{
+			{Name: "id", Type: dbschema.String},
+			{Name: "SKU", Type: dbschema.String},
+			{Name: "Qty", Type: dbschema.Int},
+		},
+		PrimaryKey: []dal.FieldName{"id"},
+	})
+}
+
+// OpenOrdersPostgres opens PostgreSQL. The constructor pings the server,
+// forces the postgres structured-query dialect, and the caller closes the database.
+func OpenOrdersPostgres(dsn string) (*dalgo2postgres.Database, error) {
+	return dalgo2postgres.NewDatabaseWithOptions(dsn, dal.NewSchema(nil, nil), dalgo2sql.DbOptions{
+		Recordsets: map[string]*dalgo2sql.Recordset{
+			"orders": dalgo2sql.NewRecordset("orders", dalgo2sql.Table, []dal.FieldRef{dal.Field("id")}),
+		},
+	})
+}
+
+// OpenSessionsMemory opens the in-memory adapter with Firestore's transaction profile.
+func OpenSessionsMemory() dal.DB {
+	return dalgo2memory.New(dalgo2memory.FirestoreProfile())
+}
+
+// OpenSessionsFirestore wraps a Firestore client. An empty id or a nil client panics.
+// The caller closes the client. dal.DB has no Close method.
+func OpenSessionsFirestore(ctx context.Context, projectID string) (dal.DB, *firestore.Client, error) {
+	client, err := firestore.NewClient(ctx, projectID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return dalgo2firestore.NewDatabase(projectID, client), client, nil
+}</code></pre></div>
+<p><code>NewService</code> is the routing step. <code>main</code>, or the test, opens two databases and passes each <code>dal.DB</code> to the repository that owns it. <code>OrderRepo</code> and <code>SessionRepo</code> import <code>dal</code> and <code>record</code>. They do not import a driver. That split is the storage port in <a href="/articles/hexagonal-architecture-go-storage/">hexagonal architecture</a>.</p>
+<p><code>OpenOrdersSQLite</code> and <code>OpenOrdersPostgres</code> both return a concrete <code>*Database</code> that implements <code>dal.DB</code>, and both tell <a href="https://github.com/dal-go/dalgo2sql" rel="noopener"><code>dalgo2sql</code></a> that the key column of <code>orders</code> is <code>id</code>. The SQLite constructor on v0.6.10 leaves <code>StructuredQueryDialect</code> as the caller set it; <code>&quot;sqlite&quot;</code> selects the dialect whose structured reads bind values. The Postgres constructor on v0.11.15 replaces that field with <code>&quot;postgres&quot;</code> whatever the caller passed, and it pings the server before returning. <code>EnsureOrdersTable</code> calls <a href="https://pkg.go.dev/github.com/dal-go/dalgo/ddl" rel="noopener"><code>ddl.CreateCollection</code></a>, which asks the handle for <code>ddl.SchemaModifier</code>. The SQLite driver implements that method. The in-memory session store does not need the table: the test never called <code>EnsureOrdersTable</code> on it.</p>
+<p><code>OpenSessionsMemory</code> calls <code>dalgo2memory.New</code> with <code>FirestoreProfile</code>. The profile comment says a nil profile panics, and that <code>New</code> is the constructor that names the backend the stand-in copies. <code>FirestoreProfile</code> selects Firestore&#x27;s transaction bundle, including a rejection of a read that follows a write inside the transaction. <code>SingleWriterProfile</code> is the other published profile, for a store that serializes writers, which is the shape SQLite has. The sessions stand-in on this page uses <code>FirestoreProfile</code> because the production opener next to it is Firestore. <code>OpenSessionsFirestore</code> calls <code>firestore.NewClient</code> and <code>dalgo2firestore.NewDatabase</code>. An empty id or a nil client panics. The caller closes the Firestore client.</p>
+<p><code>*dalgo2sqlite.Database</code>, <code>*dalgo2postgres.Database</code>, and the value from <code>dalgo2memory.New</code> all satisfy <code>dal.DB</code>. The test assigns each of those to a <code>dal.DB</code> variable, which is what the compiler checked. <code>OpenOrdersPostgres</code> and <code>OpenSessionsFirestore</code> were part of that package. Postgres was not given a server, and Firestore was not given a project, so those two functions were compiled and not called.</p>
+<h2 id="a-transaction-belongs-to-one-database">A transaction belongs to one database</h2>
+<p><code>RunReadwriteTransaction</code> is a method on one <code>dal.DB</code>. In <a href="https://github.com/dal-go/dalgo/blob/v0.105.2/dal/transaction.go" rel="noopener"><code>dal/transaction.go</code></a> at v0.105.2 it sits on <code>ReadwriteTransactionCoordinator</code>, which <code>dal.DB</code> includes through <code>TransactionCoordinator</code>. The callback receives one <code>dal.ReadwriteTransaction</code>. That value can read and write the database that started it. The other database is a different value, and calling <code>RunReadwriteTransaction</code> on it starts a second transaction.</p>
+<p>The test below opens a temporary SQLite file and the in-memory adapter, writes an order and a session, then starts a SQLite transaction that also writes a session on the other handle and returns an error. The order inserted inside the SQLite transaction was gone afterwards. The session written on the in-memory database was still there. <code>errors.Is</code> found the error the callback returned. The original order, saved before that transaction, was still there too.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>package store
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"testing"
+
+	"github.com/dal-go/dalgo/dal"
+	"github.com/dal-go/dalgo2postgres"
+	"github.com/dal-go/dalgo2sqlite"
+)
+
+func TestTwoDatabasesCommitSeparately(t *testing.T) {
+	ctx := context.Background()
+	ordersDB, err := OpenOrdersSQLite(filepath.Join(t.TempDir(), "orders.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ordersDB.Close() })
+	if err := EnsureOrdersTable(ctx, ordersDB); err != nil {
+		t.Fatal(err)
+	}
+	sessionsDB := OpenSessionsMemory()
+	svc := NewService(ordersDB, sessionsDB)
+
+	if _, err := svc.Orders.Get(ctx, "o1"); !Missing(err) {
+		t.Fatalf("missing order: %v", err)
+	}
+	want := Order{SKU: "sku-1", Qty: 2}
+	if err := svc.Orders.Save(ctx, "o1", want); err != nil {
+		t.Fatal(err)
+	}
+	got, err := svc.Orders.Get(ctx, "o1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Fatalf("order %+v, want %+v", got, want)
+	}
+	wantSession := Session{UserID: "u1"}
+	if err := svc.Sessions.Save(ctx, "s1", wantSession); err != nil {
+		t.Fatal(err)
+	}
+	gotSession, err := svc.Sessions.Get(ctx, "s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotSession != wantSession {
+		t.Fatalf("session %+v, want %+v", gotSession, wantSession)
+	}
+
+	reject := errors.New("reject the order")
+	err = ordersDB.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		if err := Orders.SetByID(ctx, tx, "o2", Order{SKU: "sku-2", Qty: 1}); err != nil {
+			return err
+		}
+		if err := sessionsDB.RunReadwriteTransaction(ctx, func(ctx context.Context, stx dal.ReadwriteTransaction) error {
+			return Sessions.SetByID(ctx, stx, "s2", Session{UserID: "u2"})
+		}); err != nil {
+			return err
+		}
+		return reject
+	})
+	if !errors.Is(err, reject) {
+		t.Fatalf("outer transaction: %v", err)
+	}
+	if _, err := svc.Orders.Get(ctx, "o2"); !Missing(err) {
+		t.Fatalf("rolled-back order still visible: %v", err)
+	}
+	got, err = svc.Orders.Get(ctx, "o1")
+	if err != nil || got != want {
+		t.Fatalf("original order after rollback: %+v %v", got, err)
+	}
+	gotSession, err = svc.Sessions.Get(ctx, "s2")
+	if err != nil || gotSession != (Session{UserID: "u2"}) {
+		t.Fatalf("session written on the other database: %+v %v", gotSession, err)
+	}
+}</code></pre></div>
+<p>On 9 December 2026, <code>go test</code> of this package passed with <code>github.com/dal-go/dalgo</code> v0.105.2, <code>dalgo2sqlite</code> v0.6.10, <code>dalgo2sql</code> v0.32.12, <code>dalgo2postgres</code> v0.11.15, <code>dalgo2firestore</code> v0.11.8, <code>cloud.google.com/go/firestore</code> v1.29.2, and <code>github.com/dal-go/record</code> v0.1.6-0.20261201094123-a7001b3b931a, the record version v0.105.2 requires. The Go toolchain was 1.27.0, which that module selects. SQLite was a file in the test&#x27;s temporary directory. The in-memory adapter was <code>FirestoreProfile</code>. Postgres and Firestore were compiled in the same package and not opened.</p>
+<p><code>dal.TxWithCrossGroup</code> does not change that result. The comment on <code>TransactionOptions.IsCrossGroup</code> in the same file says a cross-group transaction &quot;makes sense for Google App Engine&quot;, and <code>TxWithCrossGroup</code> sets that flag on the options of one transaction. The function takes no second <code>dal.DB</code>.</p>
+<p>A failed second write is the application&#x27;s problem to finish. If <code>SessionRepo.Save</code> returns an error after <code>OrderRepo.Save</code> has committed, the order stays. The inverse is what the test showed: rolling back the order leaves a session that already committed. DALgo&#x27;s transaction types do not record a compensating delete, and this page did not add one.</p>
+<p>When the second participant is a message broker rather than a second database, one published approach is the <a href="https://microservices.io/patterns/data/transactional-outbox.html" rel="noopener">transactional outbox</a> described by Chris Richardson. The problem he states is how to update the database and send a message atomically, without a two-phase commit that spans the database and the broker. The solution he describes is to store the message in the database as part of the transaction that updates the business entities, then have a separate process send the stored messages to the broker. He also writes that the relay might publish a message more than once, so a consumer has to be prepared for that, for example by tracking message ids it has already processed. That outbox row lives in the same database as the business write. DALgo has no outbox type and no relay. An application that wants the pattern inserts its own outbox record inside the same <code>RunReadwriteTransaction</code> as the order, on the orders handle. The sessions database is still a separate transaction.</p>
+<p>The <a href="/articles/go-database-transactions/">transactions page</a> records which adapters may run a callback more than once. A write to the other database placed inside such a callback runs again when the callback runs again. Mail, and any other side effect that must happen once, stays outside the callback, which is the same boundary that page and the <a href="/articles/hexagonal-architecture-go-storage/">hexagonal article</a> already draw for a single database.</p>
+<h2 id="read-only-adapters">Read-only adapters</h2>
+<p>Two of the adapters a service might hold beside PostgreSQL do not accept the write this example uses.</p>
+<p><a href="/adapters/dalgo2mongodb/">MongoDB in Go with DALgo</a> is <a href="https://github.com/dal-go/dalgo2mongodb" rel="noopener"><code>dalgo2mongodb</code></a> v0.1.0. <code>NewDB</code> takes a context and a URI and returns <code>(dal.DB, error)</code>. The package comment calls it bounded, read-only MongoDB structured queries, and the constructor comment says write operations are not exposed. <code>RunReadwriteTransaction</code> returns <code>fmt.Errorf(&quot;%w: mongodb adapter is read-only&quot;, dal.ErrNotSupported)</code>. <code>RunReadonlyTransaction</code> calls the callback with a read transaction; the body does not start a MongoDB session. The concrete handle has <code>Close</code>, which disconnects the client. The declared return type is <code>dal.DB</code>, and <code>dal.DB</code> has no <code>Close</code> method.</p>
+<p><a href="/adapters/dalgo2redis/">Redis in Go with DALgo</a> is <a href="https://github.com/dal-go/dalgo2redis" rel="noopener"><code>dalgo2redis</code></a> v0.1.1. <code>Open</code> takes a context and a URL and returns <code>(*Client, error)</code>. <code>Client.DB</code> returns the <code>dal.DB</code>. The comment on <code>DB</code> says structured queries and all writes are unsupported. <code>RunReadwriteTransaction</code> and <code>RunReadonlyTransaction</code> both return <code>dal.ErrNotSupported</code>. Reads go through <code>Get</code>, <code>Exists</code>, <code>GetMulti</code>, and the client&#x27;s allowlist of native read commands, which the adapter page lists. The caller closes the <code>*Client</code>.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>mongoDB, err := dalgo2mongodb.NewDB(ctx, mongoURI)
+if err != nil {
+	return err
+}
+redisClient, err := dalgo2redis.Open(ctx, redisURL)
+if err != nil {
+	return err
+}
+redisDB := redisClient.DB()
+_ = mongoDB
+_ = redisDB</code></pre></div>
+<p>On 9 December 2026 a package containing those two calls was <code>go build</code> against <code>dalgo</code> v0.105.2, <code>dalgo2mongodb</code> v0.1.0, and <code>dalgo2redis</code> v0.1.1. The build succeeded. Neither constructor was called, so this check did not connect to MongoDB or Redis, and it did not execute a refused write. The MongoDB module&#x27;s own <code>go.mod</code> requires <code>dalgo</code> v0.95.3, and the Redis module&#x27;s requires v0.102.6. The build used v0.105.2 because the test module asked for it, and these two packages still type-checked. Pin the versions you have run.</p>
+<div class="article-table-wrap"><table class="article-table"><thead><tr><th>Adapter</th><th>Opener</th><th>What this page checked</th></tr></thead><tbody><tr><td><a href="/adapters/dalgo2sqlite/">SQLite</a></td><td><code>dalgo2sqlite.NewDatabaseWithOptions</code></td><td>A temp file, <code>EnsureOrdersTable</code>, and an order round trip</td></tr><tr><td><a href="/adapters/dalgo2postgres/">PostgreSQL</a></td><td><code>dalgo2postgres.NewDatabaseWithOptions</code></td><td>Compiled. Not connected. The constructor pings</td></tr><tr><td>Firestore</td><td><code>dalgo2firestore.NewDatabase</code></td><td>Compiled. Not connected. See the <a href="/articles/go-firestore-tutorial/">Firestore article</a></td></tr><tr><td>In-memory</td><td><code>dalgo2memory.New</code></td><td><code>FirestoreProfile</code>, and a session round trip</td></tr><tr><td><a href="/adapters/dalgo2mongodb/">MongoDB</a></td><td><code>dalgo2mongodb.NewDB</code></td><td>Constructors type-checked. Source refuses read-write transactions</td></tr><tr><td><a href="/adapters/dalgo2redis/">Redis</a></td><td><code>dalgo2redis.Open</code>, then <code>Client.DB</code></td><td>Constructors type-checked. Source refuses both transaction methods</td></tr></tbody></table></div>
+<h2 id="testing-with-the-in-memory-adapter">Testing with the in-memory adapter</h2>
+<p>The test above is the local form of the service. It imports <code>dalgo2sqlite</code> and <code>dalgo2memory</code>. The repositories do not. <code>OrderRepo</code> ran on the SQLite file, and <code>SessionRepo</code> ran on <code>dalgo2memory</code>. Both constructors take <code>dal.DB</code>, and the test called <code>NewService</code> with those two handles. The orders path creates a table and writes a typed struct through <code>dalgo2sql</code>, which is why the test kept SQLite for orders. <a href="/articles/test-go-without-database-mocks/">Testing Go code without a database</a> is the comparison of this adapter with a fake, a generated mock, and an integration test. The <a href="/quickstart/">quick start</a> opens the in-memory adapter on its own.</p>
+<p><code>FirestoreProfile</code> is the profile to pass when the production sessions database is Firestore, because the stand-in then copies that backend&#x27;s transaction rules. A sessions store that serializes writers is the case for <code>SingleWriterProfile</code>. The profile is an argument so the call site names which rules the test is exercising.</p>
+<h2 id="faq">FAQ</h2>
+<h3 id="can-one-go-service-use-multiple-databases">Can one Go service use multiple databases?</h3>
+<p>Yes. Open one adapter per database, keep each result as a <code>dal.DB</code>, and pass that handle to the repository that owns the data. The service on this page has <code>OrderRepo</code> and <code>SessionRepo</code>. The test opened SQLite for orders and <code>dalgo2memory</code> for sessions, and both round trips succeeded. In plain Go the same split is two <code>sql.Open</code> calls, or a <code>*sql.DB</code> beside a client such as <code>firestore.NewClient</code>.</p>
+<h3 id="does-a-dalgo-transaction-cover-two-databases">Does a DALgo transaction cover two databases?</h3>
+<p>No. <code>RunReadwriteTransaction</code> is a method on one <code>dal.DB</code>, and the callback receives that database&#x27;s <code>dal.ReadwriteTransaction</code>. The test wrote a session on the second handle from inside a SQLite transaction, then returned an error. The SQLite order from that transaction was gone, and the session was still readable. <code>dal.TxWithCrossGroup</code> sets a cross-group flag that the source comment associates with Google App Engine. It does not take a second database.</p>
+<h3 id="do-the-mongodb-and-redis-adapters-write">Do the MongoDB and Redis adapters write?</h3>
+<p>The MongoDB adapter&#x27;s <code>RunReadwriteTransaction</code> returns an error wrapping <code>dal.ErrNotSupported</code> with the text that the adapter is read-only, and its constructor comment says write operations are not exposed. The Redis adapter&#x27;s <code>RunReadwriteTransaction</code> and <code>RunReadonlyTransaction</code> both return <code>dal.ErrNotSupported</code>. Its <code>DB</code> comment says writes are unsupported. Reads that those adapters implement are a separate path, documented on the <a href="/adapters/dalgo2mongodb/">MongoDB</a> and <a href="/adapters/dalgo2redis/">Redis</a> pages. This page type-checked the constructors and did not connect to either server.</p>
+<h3 id="how-do-you-test-a-go-service-that-has-two-databases">How do you test a Go service that has two databases?</h3>
+<p>Construct the two handles in the test and pass them to <code>NewService</code>, the same constructor <code>main</code> uses. This page&#x27;s test used a temporary SQLite file and <code>dalgo2memory.New</code> with <code>FirestoreProfile</code>. The repositories under test import <code>dal</code>, not the adapters. The <a href="/articles/test-go-without-database-mocks/">testing article</a> covers a fake, a generated mock, and a real database for a single port. An in-memory session does not show a Firestore project, and a SQLite file does not show a Postgres server.</p>
+<h2 id="sources">Sources</h2>
+<p>Public module source and the compilable listing, checked on 9 December 2026. <code>go test</code> of the store package passed that day at the versions named above. The <code>database/sql</code> snippet was not executed. Postgres, Firestore, MongoDB, and Redis were not connected.</p>
+<ul>
+<li><a href="https://github.com/dal-go/dalgo" rel="noopener">dal-go/dalgo</a> v0.105.2, including <a href="https://github.com/dal-go/dalgo/blob/v0.105.2/dal/db_database.go" rel="noopener"><code>dal.DB</code></a>, <a href="https://github.com/dal-go/dalgo/blob/v0.105.2/dal/transaction.go" rel="noopener"><code>dal/transaction.go</code></a>, and <a href="https://github.com/dal-go/dalgo/blob/v0.105.2/adapters/dalgo2memory/database.go" rel="noopener"><code>dalgo2memory.New</code></a>. License: <a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT</a>.</li>
+<li><a href="https://github.com/dal-go/record" rel="noopener">dal-go/record</a> v0.1.6-0.20261201094123-a7001b3b931a (<code>record.IsNotFound</code>).</li>
+<li><a href="https://github.com/dal-go/dalgo2sqlite" rel="noopener">dalgo2sqlite</a> v0.6.10, <a href="https://github.com/dal-go/dalgo2sql" rel="noopener">dalgo2sql</a> v0.32.12, <a href="https://github.com/dal-go/dalgo2postgres" rel="noopener">dalgo2postgres</a> v0.11.15, <a href="https://github.com/dal-go/dalgo2firestore" rel="noopener">dalgo2firestore</a> v0.11.8.</li>
+<li><a href="https://github.com/dal-go/dalgo2mongodb" rel="noopener">dalgo2mongodb</a> v0.1.0 (<code>NewDB</code>, <code>RunReadwriteTransaction</code>) and <a href="https://github.com/dal-go/dalgo2redis" rel="noopener">dalgo2redis</a> v0.1.1 (<code>Open</code>, <code>Client.DB</code>). Constructors type-checked against dalgo v0.105.2. Not connected.</li>
+<li><a href="https://pkg.go.dev/database/sql" rel="noopener"><code>database/sql</code></a>: <a href="https://pkg.go.dev/database/sql#Open" rel="noopener"><code>Open</code></a>, <a href="https://pkg.go.dev/database/sql#DB" rel="noopener"><code>DB</code></a>, <a href="https://pkg.go.dev/database/sql#DB.BeginTx" rel="noopener"><code>BeginTx</code></a>. <a href="https://go.dev/doc/database/open-handle" rel="noopener">Opening a database handle</a> and <a href="https://go.dev/doc/database/execute-transactions" rel="noopener">Executing transactions</a>.</li>
+<li><a href="https://pkg.go.dev/cloud.google.com/go/firestore#NewClient" rel="noopener"><code>firestore.NewClient</code></a>, &quot;creates a new Firestore client that uses the given project.&quot;</li>
+<li><a href="https://microservices.io/patterns/data/transactional-outbox.html" rel="noopener">Chris Richardson, Pattern: Transactional outbox</a>.</li>
+<li><a href="https://en.wikipedia.org/wiki/SQL" rel="noopener">Wikipedia: SQL</a>, <a href="https://en.wikipedia.org/wiki/Create,_read,_update_and_delete" rel="noopener">CRUD</a>, <a href="https://en.wikipedia.org/wiki/Object%E2%80%93relational_mapping" rel="noopener">object-relational mapping</a>.</li>
+</ul>
+  </div>
+  <aside class="article-related"><h2>More articles</h2><ul><li><a href="/articles/hexagonal-architecture-go-storage/">Hexagonal architecture in Go: storage as a port</a></li>
+<li><a href="/articles/go-database-transactions/">Database transactions in Go: the closure pattern, read-only vs read-write</a></li>
+<li><a href="/articles/dalgo-vs-sqlc/">DALgo vs sqlc vs ent vs bun: choosing a Go data layer</a></li>
+<li><a href="/articles/test-go-without-database-mocks/">Testing Go code without a database: in-memory adapter vs a golang mock database</a></li>
+<li><a href="/articles/typescript-database-abstraction/">Database abstraction layer for TypeScript: @dalgo/core</a></li>
+<li><a href="/articles/go-orm-comparison-2026/">Go ORM and data-access libraries compared (2026)</a></li>
+<li><a href="/articles/switch-postgres-to-firestore/">Switching between PostgreSQL and Firestore in Go without rewriting business code</a></li>
+<li><a href="/articles/go-firestore-tutorial/">Firestore in Go: CRUD and transactions with DALgo</a></li>
+<li><a href="/articles/dalgo-vs-gorm/">DALgo vs GORM: a gorm alternative</a></li>
+<li><a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go: what it is and when you need one</a></li>
+<li><a href="/articles/go-repository-pattern/">Repository pattern in Go with a swappable storage backend</a></li>
+<li><a href="/articles/why-use-dalgo/">Why use DALgo</a></li>
+<li><a href="/articles/when-to-use-dalgo/">When to use DALgo, and when not to</a></li></ul></aside>
+  <p class="article-source">Source file: <a href="https://github.com/dal-go/dalgo-io/blob/main/content/articles/multi-database-go.md"><code>content/articles/multi-database-go.md</code></a></p>
+</article>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Using multiple databases in one Go service with DALgo","description":"How a Go service uses multiple databases with DALgo: one dal.DB per adapter, repositories routed to each, and a transaction that stays on a single database.","datePublished":"2026-12-09","dateModified":"2026-12-09","inLanguage":"en","mainEntityOfPage":"https://dalgo.io/articles/multi-database-go/","dependencies":"Go","author":{"@type":"Organization","name":"DALgo contributors","url":"https://dalgo.io/"},"publisher":{"@type":"Organization","name":"DALgo","url":"https://dalgo.io/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DALgo","item":"https://dalgo.io/"},{"@type":"ListItem","position":2,"name":"Articles","item":"https://dalgo.io/articles/"},{"@type":"ListItem","position":3,"name":"Using multiple databases in one Go service with DALgo","item":"https://dalgo.io/articles/multi-database-go/"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Can one Go service use multiple databases?","acceptedAnswer":{"@type":"Answer","text":"Yes. Open one adapter per database, keep each result as a dal.DB, and pass that handle to the repository that owns the data. The service on this page has OrderRepo and SessionRepo. The test opened SQLite for orders and dalgo2memory for sessions, and both round trips succeeded. In plain Go the same split is two sql.Open calls, or a *sql.DB beside a client such as firestore.NewClient."}},{"@type":"Question","name":"Does a DALgo transaction cover two databases?","acceptedAnswer":{"@type":"Answer","text":"No. RunReadwriteTransaction is a method on one dal.DB, and the callback receives that database's dal.ReadwriteTransaction. The test wrote a session on the second handle from inside a SQLite transaction, then returned an error. The SQLite order from that transaction was gone, and the session was still readable. dal.TxWithCrossGroup sets a cross-group flag that the source comment associates with Google App Engine. It does not take a second database."}},{"@type":"Question","name":"Do the MongoDB and Redis adapters write?","acceptedAnswer":{"@type":"Answer","text":"The MongoDB adapter's RunReadwriteTransaction returns an error wrapping dal.ErrNotSupported with the text that the adapter is read-only, and its constructor comment says write operations are not exposed. The Redis adapter's RunReadwriteTransaction and RunReadonlyTransaction both return dal.ErrNotSupported. Its DB comment says writes are unsupported. Reads that those adapters implement are a separate path, documented on the MongoDB and Redis pages. This page type-checked the constructors and did not connect to either server."}},{"@type":"Question","name":"How do you test a Go service that has two databases?","acceptedAnswer":{"@type":"Answer","text":"Construct the two handles in the test and pass them to NewService, the same constructor main uses. This page's test used a temporary SQLite file and dalgo2memory.New with FirestoreProfile. The repositories under test import dal, not the adapters. The testing article covers a fake, a generated mock, and a real database for a single port. An in-memory session does not show a Firestore project, and a SQLite file does not show a Postgres server."}}]}</script>
+</main>
+
+
+<footer class="AppFooter">
+  <div class="container AppFooter-inner">
+    <ul role="list">
+      <li>&copy; <span id="year">2026</span> DALgo contributors</li>
+      <li><a href="/">DALgo</a></li>
+      <li><a href="/articles/">Articles</a></li>
+      <li><a href="/tugql/">TugQL</a></li>
+      <li><a href="https://github.com/dal-go/dalgo" rel="noopener">Core repo</a></li>
+      <li><a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT License</a></li>
+      <li><a href="/privacy/">Privacy</a></li>
+    </ul>
+    <span class="AppFooter-tag">Open-source documentation site. No accounts, no advertising.</span>
+  </div>
+<nav class="topic-footer container" data-topic-footer aria-label="Documentation"><a href="/go/">DALgo for Go</a><a href="/typescript/">DALgo for TypeScript</a><a href="/quickstart/">Quick Start</a><a href="/adapters/">Adapters and runtime support</a><a href="/why/">Why DALgo</a><a href="/collections/">Typed collections</a><a href="/interfaces/">Interfaces</a><a href="/queries/">Queries and schema</a><a href="/film/">DALgo films</a><a href="/datatug/">DALgo and DataTug</a><a href="/about/tech-stack/">Technology behind DALgo</a><a href="/faq/">DALgo FAQ</a><a href="/articles/">Articles</a><a href="/tugql/">TugQL</a></nav></footer>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+<div class="site-feedback"><button type="button" data-feedback-launcher aria-haspopup="dialog" hidden><svg class="feedback-mark" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#d4ef83"/><path d="M18 46 46 18M20 18h26v26" fill="none" stroke="#202c2a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>Suggest an improvement</button></div>
+<script id="site-feedback-widget" src="https://improveit.now/widget.js" data-space="ao58m" data-app="53707531c1e1120447e7673109bb6538" data-lang="en" data-color="#0d63e9" data-launcher="hidden" defer></script>
+<script src="/feedback.js" defer></script>
+</body>
+</html>
