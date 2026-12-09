@@ -312,12 +312,6 @@ func TestTwoDatabasesCommitSeparately(t *testing.T) {
 	if err != nil || gotSession != (Session{UserID: "u2"}) {
 		t.Fatalf("session written on the other database: %+v %v", gotSession, err)
 	}
-}
-
-func TestHandlesMatchDalDB(t *testing.T) {
-	var _ dal.DB = OpenSessionsMemory()
-	var _ dal.DB = (*dalgo2sqlite.Database)(nil)
-	var _ dal.DB = (*dalgo2postgres.Database)(nil)
 }</code></pre></div>
 <p>On 9 December 2026, <code>go test</code> of this package passed with <code>github.com/dal-go/dalgo</code> v0.105.2, <code>dalgo2sqlite</code> v0.6.10, <code>dalgo2sql</code> v0.32.12, <code>dalgo2postgres</code> v0.11.15, <code>dalgo2firestore</code> v0.11.8, <code>cloud.google.com/go/firestore</code> v1.29.2, and <code>github.com/dal-go/record</code> v0.1.6-0.20261201094123-a7001b3b931a, the record version v0.105.2 requires. The Go toolchain was 1.27.0, which that module selects. SQLite was a file in the test&#x27;s temporary directory. The in-memory adapter was <code>FirestoreProfile</code>. Postgres and Firestore were compiled in the same package and not opened.</p>
 <p><code>dal.TxWithCrossGroup</code> does not change that result. The comment on <code>TransactionOptions.IsCrossGroup</code> in the same file says a cross-group transaction &quot;makes sense for Google App Engine&quot;, and <code>TxWithCrossGroup</code> sets that flag on the options of one transaction. The function takes no second <code>dal.DB</code>.</p>

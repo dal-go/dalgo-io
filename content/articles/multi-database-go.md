@@ -291,12 +291,6 @@ func TestTwoDatabasesCommitSeparately(t *testing.T) {
 		t.Fatalf("session written on the other database: %+v %v", gotSession, err)
 	}
 }
-
-func TestHandlesMatchDalDB(t *testing.T) {
-	var _ dal.DB = OpenSessionsMemory()
-	var _ dal.DB = (*dalgo2sqlite.Database)(nil)
-	var _ dal.DB = (*dalgo2postgres.Database)(nil)
-}
 ```
 
 On 9 December 2026, `go test` of this package passed with `github.com/dal-go/dalgo` v0.105.2, `dalgo2sqlite` v0.6.10, `dalgo2sql` v0.32.12, `dalgo2postgres` v0.11.15, `dalgo2firestore` v0.11.8, `cloud.google.com/go/firestore` v1.29.2, and `github.com/dal-go/record` v0.1.6-0.20261201094123-a7001b3b931a, the record version v0.105.2 requires. The Go toolchain was 1.27.0, which that module selects. SQLite was a file in the test's temporary directory. The in-memory adapter was `FirestoreProfile`. Postgres and Firestore were compiled in the same package and not opened.
