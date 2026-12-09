@@ -3,7 +3,7 @@ title: "Using multiple databases in one Go service with DALgo"
 slug: multi-database-go
 date: 2026-12-09
 description: "How a Go service uses multiple databases with DALgo: one dal.DB per adapter, repositories routed to each, and a transaction that stays on a single database."
-summary: One Go service can open several databases at once. Each adapter returns a dal.DB, a repository is routed to the handle it needs, and a transaction stays on that one database.
+summary: One Go service can open several databases at once. Each adapter gives you a dal.DB (Redis via Client.DB()), a repository is routed to the handle it needs, and a transaction stays on that one database.
 order: 1
 schema: techarticle
 ---
@@ -223,8 +223,6 @@ import (
 	"testing"
 
 	"github.com/dal-go/dalgo/dal"
-	"github.com/dal-go/dalgo2postgres"
-	"github.com/dal-go/dalgo2sqlite"
 )
 
 func TestTwoDatabasesCommitSeparately(t *testing.T) {
@@ -354,7 +352,7 @@ The test above is the local form of the service. It imports `dalgo2sqlite` and `
 
 ### Can one Go service use multiple databases?
 
-Yes. Open one adapter per database, keep each result as a `dal.DB`, and pass that handle to the repository that owns the data. The service on this page has `OrderRepo` and `SessionRepo`. The test opened SQLite for orders and `dalgo2memory` for sessions, and both round trips succeeded. In plain Go the same split is two `sql.Open` calls, or a `*sql.DB` beside a client such as `firestore.NewClient`.
+Yes. Open one adapter per database, keep the `dal.DB` each adapter gives you (Redis via `Client.DB()`), and pass that handle to the repository that owns the data. The service on this page has `OrderRepo` and `SessionRepo`. The test opened SQLite for orders and `dalgo2memory` for sessions, and both round trips succeeded. In plain Go the same split is two `sql.Open` calls, or a `*sql.DB` beside a client such as `firestore.NewClient`.
 
 ### Does a DALgo transaction cover two databases?
 
