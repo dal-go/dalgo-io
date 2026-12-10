@@ -136,7 +136,8 @@
     {
       "id": "dalgo2d1",
       "name": "dalgo2d1",
-      "url": "https://github.com/dal-go/dalgo2d1"
+      "url": "https://github.com/dal-go/dalgo2d1",
+      "guide": "/adapters/dalgo2d1/"
     },
     {
       "id": "dalgo2namecheap",
