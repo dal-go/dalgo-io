@@ -305,7 +305,7 @@ The [transactions page](/articles/go-database-transactions/) records which adapt
 
 ## Read-only adapters
 
-Two of the adapters a service might hold beside PostgreSQL do not accept the write this example uses.
+Three of the adapters a service might hold beside PostgreSQL do not accept the write this example uses.
 
 [MongoDB in Go with DALgo](/adapters/dalgo2mongodb/) is [`dalgo2mongodb`](https://github.com/dal-go/dalgo2mongodb) v0.1.0. `NewDB` takes a context and a URI and returns `(dal.DB, error)`. The package comment calls it bounded, read-only MongoDB structured queries, and the constructor comment says write operations are not exposed. `RunReadwriteTransaction` returns `fmt.Errorf("%w: mongodb adapter is read-only", dal.ErrNotSupported)`. `RunReadonlyTransaction` calls the callback with a read transaction; the body does not start a MongoDB session. The concrete handle has `Close`, which disconnects the client. The declared return type is `dal.DB`, and `dal.DB` has no `Close` method.
 

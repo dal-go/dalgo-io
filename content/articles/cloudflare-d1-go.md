@@ -46,6 +46,13 @@ Cloudflare's tutorial [Build an API to access D1 using a proxy Worker](https://d
 `D1QueryRequest` builds that documented request with the standard-library HTTP client. The check on 10 December 2026 constructed the request and read the body back. It did not call `Do`, and it did not contact Cloudflare.
 
 ```go
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+)
+
 func D1QueryRequest(ctx context.Context, accountID, databaseID, token, statement string, params []string) (*http.Request, error) {
 	payload := map[string]any{"sql": statement}
 	if params != nil {
@@ -72,7 +79,7 @@ On the Worker binding, [`batch()`](https://developers.cloudflare.com/d1/worker-a
 
 `dalgo2d1` is a read-only client of a small JSON protocol. The package comment says it never accepts or sends SQL text. `New` takes an absolute base URL and a `Schema` allowlist. HTTPS is required. Plain HTTP is accepted only for `localhost` and loopback addresses, and only when the caller passes `WithInsecureLoopbackForTesting`. A URL with user info, a query string, or a fragment is rejected. The schema map must name at least one collection, and each collection must list its columns. Primary-key and BLOB columns have to be members of that column list.
 
-The client calls `GET /v1/metadata` and `POST /v1/query`. A query body carries protocol `version` (the constant in the source is 1), an allowlisted `collection`, optional `columns`, AND-ed `filters`, `orders`, and `limit` / `offset`. It does not carry SQL. `WithBearerToken` sets `Authorization: Bearer` and no other header. `WithExpectedSchemaVersion` and `WithExpectedSeedVersion` send `X-Dalgo-Schema-Version` and `X-Dalgo-Seed-Version`. Redirects are refused. The default HTTP timeout is 20 seconds when the caller does not set one. The default page size is 100, the default row budget is 10,000, and the default response cap is 16 MiB. `WithPageSize` must be from 1 to 1000.
+The client calls `GET /v1/metadata` and `POST /v1/query`. A query body carries protocol `version` (the constant in the source is 1), an allowlisted `collection`, optional `columns`, AND-ed `filters`, `orders`, and `limit` / `offset`. It does not carry SQL. `WithBearerToken` sets `Authorization: Bearer` and no other header. `WithExpectedSchemaVersion` and `WithExpectedSeedVersion` send `X-Dalgo-Schema-Version` and `X-Dalgo-Seed-Version`. Redirects are refused. The default HTTP timeout is 20 seconds when the caller does not set one. The default page size is 100, the default row budget is 10,000, and the default response cap is 16 MiB. `New` accepts a `WithPageSize` from 1 to 1000. The README and the `WithPageSize` comment say that value must not exceed the Worker's configured query cap, whose default is 100.
 
 The Go module does not contain the Worker. A Worker that serves these two routes and compiles the JSON into D1 prepared statements is documented as `createD1ReadHandler` in the TypeScript package [`@dalgo/d1`](https://github.com/dal-go/dalgo-http-adapters/blob/31ad826e925348826e9a47ad962e897d7ece60d0/packages/d1/README.md), at the commit the [adapter matrix](/adapters/#adapter-cloudflare-d1) already cites. That README says the handler uses the D1 binding, prepared statements, and `.all()`, and that callers cannot submit SQL. This page read that README. It did not deploy the Worker, and it did not run the Go client against it.
 
