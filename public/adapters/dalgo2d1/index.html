@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<script src="/theme.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Cloudflare D1 in Go with DALgo: the dalgo2d1 adapter — DALgo</title>
+<meta name="description" content="Cloudflare D1 in Go with DALgo: dalgo2d1 is a read-only adapter that sends typed JSON queries to a Worker and implements dal.ReadSession." />
+<link rel="canonical" href="https://dalgo.io/adapters/dalgo2d1/" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
+<meta property="og:title" content="Cloudflare D1 in Go with DALgo: the dalgo2d1 adapter — DALgo" />
+<meta property="og:description" content="Cloudflare D1 in Go with DALgo: dalgo2d1 is a read-only adapter that sends typed JSON queries to a Worker and implements dal.ReadSession." />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://dalgo.io/adapters/dalgo2d1/" />
+<meta property="article:published_time" content="2026-12-10" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%230d1117'/><text x='50%25' y='52%25' text-anchor='middle' dominant-baseline='middle' font-family='ui-monospace,monospace' font-size='28' font-weight='700' fill='%232f81f7'>d/</text></svg>" />
+<link rel="stylesheet" href="/styles.css" />
+<script src="/analytics.js" defer></script>
+<link rel="stylesheet" href="/theme.css" />
+<script src="/site.js" defer></script>
+</head>
+<body>
+
+<header class="AppHeader" role="banner">
+  <div class="AppHeader-inner">
+    <a class="AppHeader-brand" href="/" aria-label="DALgo home">
+      <span class="AppHeader-brand-mark" aria-hidden="true">
+        <span class="brand-dal">DAL</span><span class="brand-go">go</span>
+      </span>
+    </a>
+
+
+
+    <nav class="AppHeader-nav" aria-label="Documentation"><a href="/go/">Go</a><a href="/typescript/">TypeScript</a><a href="/adapters/">Adapters</a><a href="/quickstart/">Quick Start</a></nav>
+
+    <div class="AppHeader-actions"><label class="theme-control" data-theme-control hidden><span aria-hidden="true">◐</span><select data-theme-switch aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+
+    </div>
+  </div>
+</header>
+
+<main id="top">
+<article class="article">
+  <header class="article-header">
+    <p class="article-kicker"><a href="/adapters/">Adapters</a></p>
+    <h1>Cloudflare D1 in Go with DALgo: the dalgo2d1 adapter</h1>
+    <p class="article-meta"><time datetime="2026-12-10">10 December 2026</time></p>
+    <p class="article-standfirst">dalgo2d1 is the read-only Go adapter for Cloudflare D1. It implements dal.ReadSession, posts allowlisted JSON queries to a Worker, and does not send SQL or implement dal.DB.</p>
+  </header>
+  <nav class="Box toc" aria-label="On this page"><strong>On this page</strong><ol><li><a href="#what-dalgo2d1-is">What dalgo2d1 is</a></li>
+<li><a href="#how-it-connects">How it connects</a></li>
+<li><a href="#what-the-read-api-accepts">What the read API accepts</a></li>
+<li><a href="#a-short-read-example">A short read example</a></li>
+<li><a href="#when-to-choose-this-adapter">When to choose this adapter</a></li>
+<li><a href="#faq">FAQ</a></li>
+<li><a href="#sources">Sources</a></li></ol></nav>
+  <div class="article-prose">
+<p><a href="/">DALgo</a> is an <a href="https://github.com/dal-go/dalgo" rel="noopener">open-source</a> database abstraction layer for <a href="https://go.dev/" rel="noopener">Go</a>; the Go module is <a href="https://github.com/dal-go/dalgo" rel="noopener"><code>github.com/dal-go/dalgo</code></a>. A DAL, short for <a href="/articles/go-database-abstraction-layer/">database abstraction layer</a>, is a library that sits between application code and a database so the program can store and load records without calling one vendor&#x27;s client. An adapter is the package that implements that interface for one store. <a href="https://developers.cloudflare.com/d1/" rel="noopener">Cloudflare D1</a> is Cloudflare&#x27;s managed, serverless database with SQLite&#x27;s SQL semantics and Worker and HTTP API access. SQL is short for Structured Query Language. HTTP is short for Hypertext Transfer Protocol. An API is an application programming interface. <a href="https://github.com/dal-go/dalgo2d1" rel="noopener"><code>dalgo2d1</code></a> is the <a href="https://github.com/dal-go/dalgo2d1/blob/main/LICENSE" rel="noopener">MIT-licensed</a> read-only D1 adapter for DALgo. <a href="https://en.wikipedia.org/wiki/Create,_read,_update_and_delete" rel="noopener">CRUD</a>, short for create, read, update, and delete, names the four record operations; this module implements the read.</p>
+<p>This page is the reference for <a href="https://github.com/dal-go/dalgo2d1" rel="noopener"><code>github.com/dal-go/dalgo2d1</code></a>. <a href="/articles/cloudflare-d1-go/">Cloudflare D1 from Go with DALgo</a> is the walkthrough, including the plain D1 HTTP query API and the SQLite rehearsal. The <a href="/adapters/#adapter-cloudflare-d1">adapter matrix</a> is the inventory row. <a href="/adapters/dalgo2sqlite/">SQLite in Go with DALgo: the dalgo2sqlite adapter</a> is the in-process engine that accepted the same read functions. The <a href="/quickstart/">quick start</a> and the <a href="/faq/">FAQ</a> are the shorter product pages.</p>
+<h2 id="what-dalgo2d1-is">What dalgo2d1 is</h2>
+<p>The module README calls dalgo2d1 a read-only adapter. Its package comment says it never accepts or sends SQL text. <code>New(baseURL, schema, options...)</code> returns a <code>*Database</code>. Compile-time assertions in <code>query.go</code> require <code>*Database</code> to be a <code>dal.ReadSession</code> and a <code>dal.QueryExecutor</code>. Assigning <code>*Database</code> to <code>dal.DB</code> does not compile. The compiler, on 10 December 2026, named the missing method <code>Adapter</code>. There is no <code>Close</code> method.</p>
+<p>The README&#x27;s first sentence names DALgo v0.90.2. <code>go.mod</code> at the commit below requires <a href="https://github.com/dal-go/dalgo/tree/v0.105.0" rel="noopener">dalgo v0.105.0</a> and <a href="https://github.com/dal-go/record/commit/a7001b3b931a" rel="noopener">record <code>v0.1.6-0.20261201094123-a7001b3b931a</code></a>. The <code>go</code> line is 1.27.0. The repository had no Git tags on 10 December 2026. The check used commit <a href="https://github.com/dal-go/dalgo2d1/commit/0b4593288c34c33b8b4595a9b2d47fdaa45576da" rel="noopener"><code>0b4593288c34c33b8b4595a9b2d47fdaa45576da</code></a> and the pseudo-version <code>v0.0.0-20261206023145-0b4593288c34</code>. <code>go test</code> in the module passed that day.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">text</span><span class="codeblock-lang">Text</span></div><pre><code>go get github.com/dal-go/dalgo2d1@v0.0.0-20261206023145-0b4593288c34</code></pre></div>
+<h2 id="how-it-connects">How it connects</h2>
+<p><code>New</code> requires an absolute HTTPS URL with no user info, query, or fragment. Loopback HTTP is allowed only with <code>WithInsecureLoopbackForTesting</code>. The client then calls <code>GET /v1/metadata</code> and <code>POST /v1/query</code> on that origin. The query JSON has <code>version</code>, <code>collection</code>, optional <code>columns</code>, <code>filters</code>, <code>orders</code>, <code>limit</code>, and <code>offset</code>. Protocol version in the source is 1.</p>
+<p><code>WithBearerToken</code> sets <code>Authorization: Bearer</code>. <code>WithExpectedSchemaVersion</code> and <code>WithExpectedSeedVersion</code> set <code>X-Dalgo-Schema-Version</code> and <code>X-Dalgo-Seed-Version</code>. <code>WithDatabaseID</code> checks database-qualified collection references. <code>WithPageSize</code> must be from 1 to 1000; the default is 100. The module README says that 100 matches the Worker&#x27;s default query cap, and that a custom value must not exceed the Worker&#x27;s configured limit. <code>createD1ReadHandler</code> sets <code>maxQueryLimit</code> to 100 when the option is omitted, and rejects a request limit above that cap. The <code>@dalgo/d1</code> README says the query page size is bounded. <code>WithMaxRows</code> defaults to 10,000. <code>WithMaxResponseBytes</code> defaults to 16 MiB. <code>WithHTTPClient</code> keeps the caller&#x27;s transport and disables redirects. A client without a timeout gets 20 seconds.</p>
+<p>The Go repository does not include the Worker. <code>createD1ReadHandler</code> in <a href="https://github.com/dal-go/dalgo-http-adapters/blob/31ad826e925348826e9a47ad962e897d7ece60d0/packages/d1/README.md" rel="noopener"><code>@dalgo/d1</code></a> is the documented handler for these two routes. That README says the handler compiles leaf queries to SQLite SQL on a D1 binding and rejects caller SQL. This page did not run the Go client against that handler. Cloudflare&#x27;s own <a href="https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/query/" rel="noopener">HTTP query API</a> is a different request: it posts SQL to <code>https://api.cloudflare.com/client/v4/accounts/{account_id}/d1/database/{database_id}/query</code>. <a href="/articles/cloudflare-d1-go/">Cloudflare D1 from Go with DALgo</a> shows that call beside this adapter.</p>
+<h2 id="what-the-read-api-accepts">What the read API accepts</h2>
+<p><code>Get</code>, <code>Exists</code>, and <code>GetMulti</code> read allowlisted collections that have a primary key. <code>GetMulti</code> issues one <code>Get</code> per record and skips <code>record.IsNotFound</code>. A missing row from <code>Get</code> is <code>dal.NewErrNotFoundByKey</code>. Parent keys and keyless collections fail <code>Get</code> and <code>Exists</code> with <code>dal.ErrNotSupported</code> before HTTP. Composite keys use <code>record.FieldVal</code> values, and the filters are emitted in <code>PrimaryKey</code> order.</p>
+<p><code>ExecuteQueryToRecordsReader</code> and <code>ExecuteQueryToRecordsetReader</code> accept one flat collection. Finish the builder with <code>SelectIntoRecord</code>, <code>SelectColumns</code>, <code>SelectKeysOnly</code>, or <code>SelectIntoRecordset</code>; those return a <code>dal.StructuredQuery</code>, which is a <code>dal.Query</code>. Filters are AND of direct field comparisons: <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>, <code>in</code>, and <code>not-in</code>, plus null checks. An <code>in</code> list holds 1 to 100 values, and a query binds at most 100 filter values. Ordering, limit, and offset are supported. Projection is a direct field or an unaliased wildcard. Joins, <code>GROUP BY</code>, <code>HAVING</code>, OR, cursors, and SQL text return <code>dal.ErrNotSupported</code>. The join message says DALgo federation should evaluate it. The module test <code>TestDALgoFederatedJoinAndAggregateOverPagedHTTPLeaves</code> does that with <code>dal.ExecuteFederatedQuery</code> and two <code>*Database</code> values.</p>
+<p>Unbounded scans page in primary-key order. The README says those pages are not a snapshot. A result over <code>WithMaxRows</code> is <code>ErrResultTooLarge</code>. A pinned version that the Worker rejects is <code>ErrVersionMismatch</code>. <code>Metadata</code> checks the allowlist against <code>GET /v1/metadata</code>.</p>
+<p>BLOB columns named in <code>BlobColumns</code> use <code>{&quot;$type&quot;:&quot;blob&quot;,&quot;base64&quot;:&quot;...&quot;}</code>. Integers have to fit in JavaScript&#x27;s safe range, <code>1&lt;&lt;53 - 1</code>. A <code>time.Time</code> filter is an RFC 3339 nanosecond string. Response dates stay strings, which is what the README says.</p>
+<h2 id="a-short-read-example">A short read example</h2>
+<p>The functions below are the ones <a href="/articles/cloudflare-d1-go/">the article</a> ran. <code>OpenD1</code> was called with an HTTPS URL and sent no request. <code>LoadCustomer</code> and <code>ListCustomers</code> ran against <code>httptest</code> with <code>WithInsecureLoopbackForTesting</code>, and against <a href="/adapters/dalgo2sqlite/">dalgo2sqlite</a> v0.6.10 on <code>:memory:</code>. They were not pointed at a live D1 database.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>package customers
+
+import (
+	"context"
+	"errors"
+
+	"github.com/dal-go/dalgo/dal"
+	"github.com/dal-go/dalgo2d1"
+	"github.com/dal-go/record"
+)
+
+func customerSchema() dalgo2d1.Schema {
+	return dalgo2d1.Schema{
+		"Customer": {
+			Columns:    []string{"id", "name"},
+			PrimaryKey: []string{"id"},
+		},
+	}
+}
+
+func OpenD1(baseURL string) (*dalgo2d1.Database, error) {
+	return dalgo2d1.New(baseURL, customerSchema(), dalgo2d1.WithDatabaseID("northwind-d1"))
+}
+
+func LoadCustomer(ctx context.Context, session dal.ReadSession, id string) (map[string]any, error) {
+	loaded := record.NewRecordWithData(record.NewKeyWithID("Customer", id), map[string]any{})
+	if err := session.Get(ctx, loaded); err != nil {
+		return nil, err
+	}
+	data, ok := loaded.Data().(map[string]any)
+	if !ok {
+		return nil, errors.New("customer data is not a map")
+	}
+	return data, nil
+}
+
+func ListCustomers(ctx context.Context, session dal.ReadSession) ([]map[string]any, error) {
+	query := dal.From(dal.NewRootCollectionRef("Customer", "")).NewQuery().
+		WhereField("name", dal.Equal, "Ada").
+		OrderBy(dal.AscendingField("id")).
+		Limit(20).
+		SelectIntoRecord(nil)
+	reader, err := session.ExecuteQueryToRecordsReader(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+	var out []map[string]any
+	for {
+		rec, err := reader.Next()
+		if errors.Is(err, dal.ErrNoMoreRecords) {
+			return out, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		data, ok := rec.Data().(map[string]any)
+		if !ok {
+			return nil, errors.New("customer row is not a map")
+		}
+		out = append(out, data)
+	}
+}
+
+func Missing(err error) bool { return record.IsNotFound(err) }</code></pre></div>
+<h2 id="when-to-choose-this-adapter">When to choose this adapter</h2>
+<p>Choose dalgo2d1 when the rows already live in D1 and the Go code should read them through <code>dal.ReadSession</code>, with the SQL kept on a Worker that speaks this protocol. Choose the <a href="https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/query/" rel="noopener">D1 HTTP API</a> when the Go process should send SQL itself. Choose <a href="/adapters/dalgo2sqlite/">dalgo2sqlite</a> when the database should be an in-process SQLite file, including writes and <code>RunReadwriteTransaction</code>. <a href="/articles/multi-database-go/">Using multiple databases in one Go service with DALgo</a> is the shape where this read session sits beside another handle.</p>
+<p>The <a href="/adapters/#adapter-cloudflare-d1">adapter matrix</a> leaves the Go cells for read, write, queries, transactions, and schema discovery unverified. The earlier inventory note lists point-read, structured-query, and schema, and points at commit <code>b3d857b761674d2af2ef86a9d3945ef24444b707</code>. This page does not rewrite that row.</p>
+<h2 id="faq">FAQ</h2>
+<h3 id="what-is-dalgo2d1">What is dalgo2d1?</h3>
+<p>dalgo2d1 is the read-only Go adapter that reads Cloudflare D1 through a Worker JSON protocol. <code>New</code> returns a <code>*Database</code> that implements <code>dal.ReadSession</code>. The module is <a href="https://github.com/dal-go/dalgo2d1" rel="noopener"><code>github.com/dal-go/dalgo2d1</code></a>. <a href="/articles/cloudflare-d1-go/">Cloudflare D1 from Go with DALgo</a> is the longer page.</p>
+<h3 id="does-dalgo2d1-call-the-d1-http-api">Does dalgo2d1 call the D1 HTTP API?</h3>
+<p>The client calls <code>GET /v1/metadata</code> and <code>POST /v1/query</code> on the base URL you pass to <code>New</code>. The body is typed JSON for one allowlisted collection. Cloudflare&#x27;s HTTP query API is <code>POST /accounts/{account_id}/d1/database/{database_id}/query</code> with a SQL string. This module does not build that request.</p>
+<h3 id="can-dalgo2d1-write-or-take-part-in-a-dalgo-transaction">Can dalgo2d1 write or take part in a DALgo transaction?</h3>
+<p><code>*Database</code> has no insert, update, delete, or <code>RunReadwriteTransaction</code> method, and it does not implement <code>dal.DB</code>. D1&#x27;s own Worker <a href="https://developers.cloudflare.com/d1/worker-api/d1-database/#batch" rel="noopener"><code>batch()</code></a> is a SQL transaction on the binding. That call is outside this package. <a href="/articles/go-database-transactions/">Database transactions in Go</a> covers adapters that implement the closure.</p>
+<h3 id="can-i-test-these-reads-with-dalgo2sqlite">Can I test these reads with dalgo2sqlite?</h3>
+<p>The <code>LoadCustomer</code> and <code>ListCustomers</code> functions take <code>dal.ReadSession</code>. On 10 December 2026 they returned a row from dalgo2sqlite v0.6.10 on <code>:memory:</code> and from an <code>httptest</code> stand-in of <code>POST /v1/query</code>. A join is refused by this adapter with <code>dal.ErrNotSupported</code>. <a href="/adapters/dalgo2sqlite/">SQLite in Go with DALgo</a> is that in-process adapter.</p>
+<h2 id="sources">Sources</h2>
+<p>Checked on 10 December 2026. Module tests passed. The read listing ran against <code>httptest</code> and dalgo2sqlite <code>:memory:</code>. No live D1 database was used.</p>
+<ul>
+<li><a href="https://github.com/dal-go/dalgo2d1" rel="noopener">dal-go/dalgo2d1</a> commit <code>0b4593288c34c33b8b4595a9b2d47fdaa45576da</code>. License: <a href="https://github.com/dal-go/dalgo2d1/blob/main/LICENSE" rel="noopener">MIT</a>.</li>
+<li><a href="https://github.com/dal-go/dalgo" rel="noopener">dal-go/dalgo</a> v0.105.0 (required by the module) and v0.105.1 (resolved by the SQLite consumer). License: <a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT</a>.</li>
+<li><a href="https://github.com/dal-go/dalgo2sqlite" rel="noopener">dalgo2sqlite</a> v0.6.10. License: <a href="https://github.com/dal-go/dalgo2sqlite/blob/main/LICENSE" rel="noopener">MIT</a>.</li>
+<li><a href="https://github.com/dal-go/dalgo-http-adapters/blob/31ad826e925348826e9a47ad962e897d7ece60d0/packages/d1/README.md" rel="noopener"><code>@dalgo/d1</code> README</a> at <code>31ad826e925348826e9a47ad962e897d7ece60d0</code>.</li>
+<li><a href="https://developers.cloudflare.com/d1/" rel="noopener">Cloudflare D1</a>, <a href="https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/query/" rel="noopener">HTTP query</a>, <a href="https://developers.cloudflare.com/d1/worker-api/d1-database/#batch" rel="noopener">Worker <code>batch()</code></a>.</li>
+<li><a href="/adapters/#adapter-cloudflare-d1">Adapter matrix</a>.</li>
+</ul>
+  </div>
+  <aside class="article-related"><h2>More adapter pages</h2><ul><li><a href="/adapters/dalgo2sqlite/">SQLite in Go with DALgo: the dalgo2sqlite adapter</a></li>
+<li><a href="/adapters/dalgo2mongodb/">MongoDB in Go with DALgo: the dalgo2mongodb adapter</a></li>
+<li><a href="/adapters/dalgo2postgres/">PostgreSQL in Go with DALgo: the dalgo2postgres adapter</a></li>
+<li><a href="/adapters/dalgo2redis/">Redis in Go with DALgo: the dalgo2redis adapter (read-only)</a></li></ul></aside>
+  <p class="article-source">Source file: <a href="https://github.com/dal-go/dalgo-io/blob/main/content/adapters/dalgo2d1.md"><code>content/adapters/dalgo2d1.md</code></a></p>
+</article>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Cloudflare D1 in Go with DALgo: the dalgo2d1 adapter","description":"Cloudflare D1 in Go with DALgo: dalgo2d1 is a read-only adapter that sends typed JSON queries to a Worker and implements dal.ReadSession.","datePublished":"2026-12-10","dateModified":"2026-12-10","inLanguage":"en","mainEntityOfPage":"https://dalgo.io/adapters/dalgo2d1/","dependencies":"Go","codeRepository":"https://github.com/dal-go/dalgo2d1","author":{"@type":"Organization","name":"DALgo contributors","url":"https://dalgo.io/"},"publisher":{"@type":"Organization","name":"DALgo","url":"https://dalgo.io/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DALgo","item":"https://dalgo.io/"},{"@type":"ListItem","position":2,"name":"Adapters","item":"https://dalgo.io/adapters/"},{"@type":"ListItem","position":3,"name":"Cloudflare D1 in Go with DALgo: the dalgo2d1 adapter","item":"https://dalgo.io/adapters/dalgo2d1/"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is dalgo2d1?","acceptedAnswer":{"@type":"Answer","text":"dalgo2d1 is the read-only Go adapter that reads Cloudflare D1 through a Worker JSON protocol. New returns a *Database that implements dal.ReadSession. The module is github.com/dal-go/dalgo2d1. Cloudflare D1 from Go with DALgo is the longer page."}},{"@type":"Question","name":"Does dalgo2d1 call the D1 HTTP API?","acceptedAnswer":{"@type":"Answer","text":"The client calls GET /v1/metadata and POST /v1/query on the base URL you pass to New. The body is typed JSON for one allowlisted collection. Cloudflare's HTTP query API is POST /accounts/{account_id}/d1/database/{database_id}/query with a SQL string. This module does not build that request."}},{"@type":"Question","name":"Can dalgo2d1 write or take part in a DALgo transaction?","acceptedAnswer":{"@type":"Answer","text":"*Database has no insert, update, delete, or RunReadwriteTransaction method, and it does not implement dal.DB. D1's own Worker batch() is a SQL transaction on the binding. That call is outside this package. Database transactions in Go covers adapters that implement the closure."}},{"@type":"Question","name":"Can I test these reads with dalgo2sqlite?","acceptedAnswer":{"@type":"Answer","text":"The LoadCustomer and ListCustomers functions take dal.ReadSession. On 10 December 2026 they returned a row from dalgo2sqlite v0.6.10 on :memory: and from an httptest stand-in of POST /v1/query. A join is refused by this adapter with dal.ErrNotSupported. SQLite in Go with DALgo is that in-process adapter."}}]}</script>
+</main>
+
+
+<footer class="AppFooter">
+  <div class="container AppFooter-inner">
+    <ul role="list">
+      <li>&copy; <span id="year">2026</span> DALgo contributors</li>
+      <li><a href="/">DALgo</a></li>
+      <li><a href="/articles/">Articles</a></li>
+      <li><a href="/tugql/">TugQL</a></li>
+      <li><a href="https://github.com/dal-go/dalgo" rel="noopener">Core repo</a></li>
+      <li><a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT License</a></li>
+      <li><a href="/privacy/">Privacy</a></li>
+    </ul>
+    <span class="AppFooter-tag">Open-source documentation site. No accounts, no advertising.</span>
+  </div>
+<nav class="topic-footer container" data-topic-footer aria-label="Documentation"><a href="/go/">DALgo for Go</a><a href="/typescript/">DALgo for TypeScript</a><a href="/quickstart/">Quick Start</a><a href="/adapters/">Adapters and runtime support</a><a href="/why/">Why DALgo</a><a href="/collections/">Typed collections</a><a href="/interfaces/">Interfaces</a><a href="/queries/">Queries and schema</a><a href="/film/">DALgo films</a><a href="/datatug/">DALgo and DataTug</a><a href="/about/tech-stack/">Technology behind DALgo</a><a href="/faq/">DALgo FAQ</a><a href="/articles/">Articles</a><a href="/tugql/">TugQL</a></nav></footer>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+<div class="site-feedback"><button type="button" data-feedback-launcher aria-haspopup="dialog" hidden><svg class="feedback-mark" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#d4ef83"/><path d="M18 46 46 18M20 18h26v26" fill="none" stroke="#202c2a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>Suggest an improvement</button></div>
+<script id="site-feedback-widget" src="https://improveit.now/widget.js" data-space="ao58m" data-app="53707531c1e1120447e7673109bb6538" data-lang="en" data-color="#0d63e9" data-launcher="hidden" defer></script>
+<script src="/feedback.js" defer></script>
+</body>
+</html>

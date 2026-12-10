@@ -395,6 +395,7 @@ ARTICLE_GROUPS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
         (
             "go-firestore-tutorial",
             "switch-postgres-to-firestore",
+            "cloudflare-d1-go",
         ),
     ),
     (

@@ -305,11 +305,13 @@ The [transactions page](/articles/go-database-transactions/) records which adapt
 
 ## Read-only adapters
 
-Two of the adapters a service might hold beside PostgreSQL do not accept the write this example uses.
+Three of the adapters a service might hold beside PostgreSQL do not accept the write this example uses.
 
 [MongoDB in Go with DALgo](/adapters/dalgo2mongodb/) is [`dalgo2mongodb`](https://github.com/dal-go/dalgo2mongodb) v0.1.0. `NewDB` takes a context and a URI and returns `(dal.DB, error)`. The package comment calls it bounded, read-only MongoDB structured queries, and the constructor comment says write operations are not exposed. `RunReadwriteTransaction` returns `fmt.Errorf("%w: mongodb adapter is read-only", dal.ErrNotSupported)`. `RunReadonlyTransaction` calls the callback with a read transaction; the body does not start a MongoDB session. The concrete handle has `Close`, which disconnects the client. The declared return type is `dal.DB`, and `dal.DB` has no `Close` method.
 
 [Redis in Go with DALgo](/adapters/dalgo2redis/) is [`dalgo2redis`](https://github.com/dal-go/dalgo2redis) v0.1.1. `Open` takes a context and a URL and returns `(*Client, error)`. `Client.DB` returns the `dal.DB`. The comment on `DB` says structured queries and all writes are unsupported. `RunReadwriteTransaction` and `RunReadonlyTransaction` both return `dal.ErrNotSupported`. Reads go through `Get`, `Exists`, `GetMulti`, and the client's allowlist of native read commands, which the adapter page lists. The caller closes the `*Client`.
+
+[Cloudflare D1 from Go with DALgo](/articles/cloudflare-d1-go/) is a third read-only handle. [`dalgo2d1`](https://github.com/dal-go/dalgo2d1) returns `*dalgo2d1.Database` from `New`. That type implements `dal.ReadSession`. A compile check on 10 December 2026 showed it does not implement `dal.DB` (the missing method the compiler named was `Adapter`). The [dalgo2d1 adapter page](/adapters/dalgo2d1/) is the module reference. This page's build did not import that module.
 
 ```go
 mongoDB, err := dalgo2mongodb.NewDB(ctx, mongoURI)
@@ -335,6 +337,7 @@ On 9 December 2026 a package containing those two calls was `go build` against `
 | In-memory | `dalgo2memory.New` | `FirestoreProfile`, and a session round trip |
 | [MongoDB](/adapters/dalgo2mongodb/) | `dalgo2mongodb.NewDB` | Constructors type-checked. Source refuses read-write transactions |
 | [Redis](/adapters/dalgo2redis/) | `dalgo2redis.Open`, then `Client.DB` | Constructors type-checked. Source refuses both transaction methods |
+| [Cloudflare D1](/adapters/dalgo2d1/) | `dalgo2d1.New` | Read-only `dal.ReadSession`. Checked in the [D1 article](/articles/cloudflare-d1-go/). This page did not import the module. |
 
 ## Testing with the in-memory adapter
 
@@ -355,6 +358,10 @@ No. `RunReadwriteTransaction` is a method on one `dal.DB`, and the callback rece
 ### Do the MongoDB and Redis adapters write?
 
 The MongoDB adapter's `RunReadwriteTransaction` returns an error wrapping `dal.ErrNotSupported` with the text that the adapter is read-only, and its constructor comment says write operations are not exposed. The Redis adapter's `RunReadwriteTransaction` and `RunReadonlyTransaction` both return `dal.ErrNotSupported`. Its `DB` comment says writes are unsupported. Reads that those adapters implement are a separate path, documented on the [MongoDB](/adapters/dalgo2mongodb/) and [Redis](/adapters/dalgo2redis/) pages. This page type-checked the constructors and did not connect to either server.
+
+### Does the Cloudflare D1 Go adapter write?
+
+[`dalgo2d1.New`](https://github.com/dal-go/dalgo2d1) returns a `*Database` that implements `dal.ReadSession`. It does not implement `dal.DB`, so it is not a handle you can pass to `RunReadwriteTransaction`. [Cloudflare D1 from Go with DALgo](/articles/cloudflare-d1-go/) is the walkthrough. This page did not compile that module.
 
 ### How do you test a Go service that has two databases?
 

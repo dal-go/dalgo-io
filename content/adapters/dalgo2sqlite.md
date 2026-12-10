@@ -161,7 +161,7 @@ A plain `dal.DB` is a read session, so `GetData` can take it directly. Writes ta
 
 Choose SQLite when the database should live in-process: a local application, a desktop or CLI tool, an embedded store, or a test that wants a real SQL engine in a temporary file or in memory. The [in-memory adapter](https://github.com/dal-go/dalgo/tree/main/adapters/dalgo2memory) in the core module is the lighter test double when you do not need SQL itself; `SingleWriterProfile()` is the profile that copies a single-writer store such as SQLite.
 
-Choose [PostgreSQL in Go with DALgo: the dalgo2postgres adapter](/adapters/dalgo2postgres/) ([`dalgo2postgres`](https://github.com/dal-go/dalgo2postgres)) when the service needs a networked PostgreSQL server, concurrent writers, or PostgreSQL-specific SQL. [Switching between PostgreSQL and Firestore in Go](/articles/switch-postgres-to-firestore/) shows that constructor and what still differs when the same records move to Firestore. Choose [dalgo2firestore](https://github.com/dal-go/dalgo2firestore) when the product is a Cloud Firestore document store; [Firestore in Go: CRUD and transactions with DALgo](/articles/go-firestore-tutorial/) is that walkthrough.
+Choose [PostgreSQL in Go with DALgo: the dalgo2postgres adapter](/adapters/dalgo2postgres/) ([`dalgo2postgres`](https://github.com/dal-go/dalgo2postgres)) when the service needs a networked PostgreSQL server, concurrent writers, or PostgreSQL-specific SQL. [Switching between PostgreSQL and Firestore in Go](/articles/switch-postgres-to-firestore/) shows that constructor and what still differs when the same records move to Firestore. Choose [dalgo2firestore](https://github.com/dal-go/dalgo2firestore) when the product is a Cloud Firestore document store; [Firestore in Go: CRUD and transactions with DALgo](/articles/go-firestore-tutorial/) is that walkthrough. [Cloudflare D1](https://developers.cloudflare.com/d1/) is Cloudflare's managed database with SQLite's SQL semantics. The Go module [`dalgo2d1`](https://github.com/dal-go/dalgo2d1) reads it through a Worker query protocol and does not open a SQLite file. [Cloudflare D1 from Go with DALgo](/articles/cloudflare-d1-go/) is that walkthrough, and [Cloudflare D1 in Go with DALgo: the dalgo2d1 adapter](/adapters/dalgo2d1/) is the module reference. That page ran the same `dal.ReadSession` reads on this adapter's `:memory:` database.
 
 A read-only MongoDB option is the [MongoDB in Go with DALgo: the dalgo2mongodb adapter](/adapters/dalgo2mongodb/) page; that module reads through `dal.DB` and does not write. A read-only Redis option is [Redis in Go with DALgo: the dalgo2redis adapter (read-only)](/adapters/dalgo2redis/); that module runs an allowlist of native read commands and does not write.
 
@@ -184,6 +184,10 @@ No. The current module registers `modernc.org/sqlite`, a pure-Go port of SQLite,
 ### Can I use an in-memory SQLite database with DALgo?
 
 Yes. `NewDatabase` and `NewDatabaseWithOptions` pass the path to `sql.Open("sqlite", dbPath)`. The program checked for this page opened `:memory:` and `file:memdb1?mode=memory&cache=shared` as well as a regular file. Use a file in the same way when you want the data to outlive the process.
+
+### Can dalgo2sqlite stand in for Cloudflare D1?
+
+[Cloudflare D1](https://developers.cloudflare.com/d1/) uses SQLite's query engine, so SQL you send to D1 is SQLite SQL, within the subset [D1's SQL statements page](https://developers.cloudflare.com/d1/sql-api/sql-statements/) documents. [`dalgo2d1`](https://github.com/dal-go/dalgo2d1) does not send that SQL. It sends typed JSON to a Worker. [Cloudflare D1 from Go with DALgo](/articles/cloudflare-d1-go/) ran the same `dal.ReadSession` functions on this adapter's `:memory:` database and on a local stand-in of that Worker protocol. Writes and `RunReadwriteTransaction` stay on dalgo2sqlite.
 
 ### When should I use SQLite instead of PostgreSQL or Firestore?
 

@@ -37,6 +37,9 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://dalgo.io/adapters/"/>
   </url>
   <url>
+    <loc>https://dalgo.io/adapters/dalgo2d1/</loc>
+  </url>
+  <url>
     <loc>https://dalgo.io/adapters/dalgo2mongodb/</loc>
   </url>
   <url>
@@ -50,6 +53,9 @@
   </url>
   <url>
     <loc>https://dalgo.io/articles/</loc>
+  </url>
+  <url>
+    <loc>https://dalgo.io/articles/cloudflare-d1-go/</loc>
   </url>
   <url>
     <loc>https://dalgo.io/articles/dalgo-vs-gorm/</loc>
