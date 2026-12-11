@@ -165,7 +165,11 @@ class ArticleSchema(unittest.TestCase):
         faq = page.split('"@type":"FAQPage"', 1)[1]
         self.assertIn("What is a data abstraction layer?", faq)
         self.assertIn("Is a data access layer the same as a database abstraction layer?", faq)
-        self.assertIn("golang orm", page)
+        self.assertNotIn("golang orm comparison", page)
+        self.assertIn(
+            'and in <a href="/articles/go-orm-comparison-2026/">Go ORM and data-access libraries compared (2026)</a>, which sets GORM, ent, bun, sqlc, sqlx, and <code>database/sql</code> side by side.',
+            page,
+        )
         self.assertIn("sqlc transactions", page)
         self.assertIn('"datePublished":"2026-11-07"', page)
         self.assertIn('"dateModified":"2026-12-11"', page)
