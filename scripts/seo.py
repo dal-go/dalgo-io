@@ -363,7 +363,11 @@ def llms_documents(catalogs: dict[str, dict], adapters: dict, articles: list, ad
         summary = plain(article.summary)
         if _LINKED_CLAIM.search(summary):
             summary = article.description
-        article_lines.append(_link(article.title, article.canonical, f"{article.iso_date}. {article.description} {summary}"))
+        stamp = article.iso_date
+        updated = getattr(article, "updated", None)
+        if updated is not None and updated != article.date:
+            stamp = f"{article.iso_date}, updated {article.iso_modified}"
+        article_lines.append(_link(article.title, article.canonical, f"{stamp}. {article.description} {summary}"))
     full = (
         intro
         + "\n## English product copy\n\n"
