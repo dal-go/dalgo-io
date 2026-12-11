@@ -124,6 +124,56 @@ class ArticleSchema(unittest.TestCase):
         with self.assertRaises(SystemExit):
             parse_front_matter(text, "example.md")
 
+    def test_updated_front_matter_sets_date_modified_only(self):
+        source = SAMPLE.replace("date: 2026-11-07", "date: 2026-11-07\nupdated: 2026-12-11", 1)
+        article = parse_front_matter(source, "example.md")
+        page = render_article(article, [article])
+        self.assertIn('"datePublished":"2026-11-07"', page)
+        self.assertIn('"dateModified":"2026-12-11"', page)
+        self.assertIn('datetime="2026-11-07"', page)
+        self.assertIn("Updated <time datetime=\"2026-12-11\">11 December 2026</time>", page)
+        self.assertIn('article:modified_time" content="2026-12-11"', page)
+        self.assertIn('article:published_time" content="2026-11-07"', page)
+
+    def test_updated_before_the_published_date_is_rejected(self):
+        source = SAMPLE.replace("date: 2026-11-07", "date: 2026-11-07\nupdated: 2026-01-01", 1)
+        with self.assertRaises(SystemExit):
+            parse_front_matter(source, "example.md")
+
+    def test_abstraction_article_defines_the_data_abstraction_layer(self):
+        articles = load_articles()
+        article = next(item for item in articles if item.slug == "go-database-abstraction-layer")
+        self.assertEqual(article.date.isoformat(), "2026-11-07")
+        self.assertEqual(article.updated.isoformat(), "2026-12-11")
+        self.assertGreaterEqual(len(article.description), 120)
+        self.assertLessEqual(len(article.description), 160)
+        self.assertIn("data abstraction layer", article.description)
+        page = render_article(article, articles)
+        prose = page.split('<div class="article-prose">', 1)[1]
+        first = prose.split("</p>", 1)[0]
+        self.assertIn("data abstraction layer", first)
+        self.assertIn("database abstraction layer", first)
+        self.assertIn("object-relational mapper", first)
+        self.assertIn("Structured Query Language", first)
+        self.assertIn("create, read, update, and delete", first)
+        self.assertIn(
+            'id="data-abstraction-layer-database-abstraction-layer-data-access-layer-same-thing"',
+            page,
+        )
+        self.assertIn("What is a data abstraction layer?", page)
+        self.assertIn("Is a data access layer the same as a database abstraction layer?", page)
+        faq = page.split('"@type":"FAQPage"', 1)[1]
+        self.assertIn("What is a data abstraction layer?", faq)
+        self.assertIn("Is a data access layer the same as a database abstraction layer?", faq)
+        self.assertNotIn("golang orm comparison", page)
+        self.assertIn(
+            'and in <a href="/articles/go-orm-comparison-2026/">Go ORM and data-access libraries compared (2026)</a>, which sets GORM, ent, bun, sqlc, sqlx, and <code>database/sql</code> side by side.',
+            page,
+        )
+        self.assertIn("sqlc transactions", page)
+        self.assertIn('"datePublished":"2026-11-07"', page)
+        self.assertIn('"dateModified":"2026-12-11"', page)
+
 
 if __name__ == "__main__":
     unittest.main()

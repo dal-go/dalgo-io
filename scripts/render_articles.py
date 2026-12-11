@@ -51,6 +51,7 @@ class Article:
     source_name: str
     schema: str
     dependencies: str = "Go"
+    updated: dt.date | None = None
 
     @property
     def url_path(self) -> str:
@@ -65,8 +66,24 @@ class Article:
         return self.date.isoformat()
 
     @property
+    def modified(self) -> dt.date:
+        return self.updated or self.date
+
+    @property
+    def iso_modified(self) -> str:
+        return self.modified.isoformat()
+
+    @property
     def display_date(self) -> str:
-        return f"{self.date.day} {self.date.strftime('%B')} {self.date.year}"
+        return _display_date(self.date)
+
+    @property
+    def display_modified(self) -> str:
+        return _display_date(self.modified)
+
+
+def _display_date(day: dt.date) -> str:
+    return f"{day.day} {day.strftime('%B')} {day.year}"
 
 
 def parse_front_matter(text: str, name: str) -> Article:
@@ -101,6 +118,14 @@ def parse_front_matter(text: str, name: str) -> Article:
         date = dt.date.fromisoformat(fields["date"])
     except ValueError as exc:
         raise SystemExit(f"{name}: date must be YYYY-MM-DD") from exc
+    updated: dt.date | None = None
+    if fields.get("updated"):
+        try:
+            updated = dt.date.fromisoformat(fields["updated"])
+        except ValueError as exc:
+            raise SystemExit(f"{name}: updated must be YYYY-MM-DD") from exc
+        if updated < date:
+            raise SystemExit(f"{name}: updated {updated.isoformat()} is before date {date.isoformat()}")
     return Article(
         title=fields["title"],
         slug=slug,
@@ -112,6 +137,7 @@ def parse_front_matter(text: str, name: str) -> Article:
         source_name=name,
         schema=schema,
         dependencies=fields.get("dependencies") or "Go",
+        updated=updated,
     )
 
 
@@ -517,7 +543,7 @@ def render_article(article: Article, articles: list[Article]) -> str:
   <header class="article-header">
     <p class="article-kicker"><a href="/articles/">Articles</a></p>
     <h1>{html.escape(article.title)}</h1>
-    <p class="article-meta"><time datetime="{article.iso_date}">{html.escape(article.display_date)}</time></p>
+    <p class="article-meta">{article_meta(article)}</p>
     <p class="article-standfirst">{html.escape(article.summary)}</p>
   </header>
   {toc_html}
@@ -537,8 +563,25 @@ def render_article(article: Article, articles: list[Article]) -> str:
         main=main,
         context_label="Articles",
         context_href="/articles/",
-        extra_head=f'<meta property="article:published_time" content="{article.iso_date}" />\n',
+        extra_head=article_time_meta(article),
     )
+
+
+def article_meta(article: Article) -> str:
+    published = f'<time datetime="{article.iso_date}">{html.escape(article.display_date)}</time>'
+    if article.updated is not None and article.updated != article.date:
+        published += (
+            f' · Updated <time datetime="{article.iso_modified}">'
+            f"{html.escape(article.display_modified)}</time>"
+        )
+    return published
+
+
+def article_time_meta(article: Article) -> str:
+    tags = f'<meta property="article:published_time" content="{article.iso_date}" />\n'
+    if article.updated is not None and article.updated != article.date:
+        tags += f'<meta property="article:modified_time" content="{article.iso_modified}" />\n'
+    return tags
 
 
 def json_string(value: str) -> str:
@@ -551,7 +594,7 @@ def article_ld(article: Article) -> str:
         f'"headline":{json_string(article.title)},'
         f'"description":{json_string(article.description)},'
         f'"datePublished":"{article.iso_date}",'
-        f'"dateModified":"{article.iso_date}",'
+        f'"dateModified":"{article.iso_modified}",'
         f'"mainEntityOfPage":"{article.canonical}",'
         '"author":{"@type":"Organization","name":"DALgo contributors","url":"https://dalgo.io/"},'
         '"publisher":{"@type":"Organization","name":"DALgo","url":"https://dalgo.io/"}}'
@@ -570,7 +613,7 @@ def tech_article_ld(article: Article) -> str:
             "headline": article.title,
             "description": article.description,
             "datePublished": article.iso_date,
-            "dateModified": article.iso_date,
+            "dateModified": article.iso_modified,
             "inLanguage": "en",
             "mainEntityOfPage": article.canonical,
             "dependencies": article.dependencies,

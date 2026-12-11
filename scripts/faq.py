@@ -22,7 +22,7 @@ INTRO = {
 QA = {
     "en": [
         ("What is DALgo?",
-         f'DALgo is a database abstraction layer for Go applications. Its <a href="{GO}">README</a> describes one small, consistent API for records, queries, transactions, hooks and schema-aware key mapping, while the storage backend stays an implementation choice. A TypeScript implementation, <code>@dalgo/core</code>, lives in a separate repository. See <a href="/go/">DALgo for Go</a>.'),
+         f'DALgo is a database abstraction layer for Go applications. Its <a href="{GO}">README</a> describes one small, consistent API for records, queries, transactions, hooks and schema-aware key mapping, while the storage backend stays an implementation choice. A TypeScript implementation, <code>@dalgo/core</code>, lives in a separate repository. See <a href="/go/">DALgo for Go</a>. <a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go</a> defines a data abstraction layer, a database abstraction layer, and a data access layer.'),
         ("Is DALgo an ORM (object-relational mapper)?",
          'DALgo is a database abstraction layer, not a full ORM. GORM\'s guide calls it an ORM library for Go; DALgo gives the same record calls on SQL and on other stores, such as memory and Firestore. The core module has a small <code>orm</code> package that maps collections and fields onto DALgo collection references and conditions. <a href="/articles/dalgo-vs-gorm/">DALgo vs GORM</a> compares the two.'),
         ("Which databases does DALgo support?",
@@ -52,7 +52,7 @@ QA = {
     ],
     "ru": [
         ("Что такое DALgo?",
-         f'DALgo — слой абстракции базы данных для приложений на Go. В <a href="{GO}">README</a> он описан как небольшой единый API для записей, запросов, транзакций, хуков и отображения ключей по схеме, а хранилище остаётся деталью реализации. Реализация на TypeScript, <code>@dalgo/core</code>, живёт в отдельном репозитории. Подробнее: <a href="/ru/go/">DALgo для Go</a>.'),
+         f'DALgo — слой абстракции базы данных для приложений на Go. В <a href="{GO}">README</a> он описан как небольшой единый API для записей, запросов, транзакций, хуков и отображения ключей по схеме, а хранилище остаётся деталью реализации. Реализация на TypeScript, <code>@dalgo/core</code>, живёт в отдельном репозитории. Подробнее: <a href="/ru/go/">DALgo для Go</a>. Статья <a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go</a> (англ.) определяет data abstraction layer, database abstraction layer и data access layer.'),
         ("DALgo — это ORM?",
          'DALgo — слой абстракции базы данных, а не полноценная ORM. Руководство GORM называет его ORM-библиотекой для Go; DALgo даёт одни и те же вызовы для записей в SQL и в других хранилищах, например в памяти и в Firestore. В основном модуле есть небольшой пакет <code>orm</code>, который связывает коллекции и поля со ссылками на коллекции и условиями DALgo. Сравнение — в статье <a href="/articles/dalgo-vs-gorm/">DALgo vs GORM</a> (англ.).'),
         ("Какие базы данных поддерживает DALgo?",
