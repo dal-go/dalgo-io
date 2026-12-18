@@ -47,6 +47,8 @@ class ArticleSchema(unittest.TestCase):
                 continue
             page = render_article(article, articles)
             self.assertIn('"@type":"Article"', page)
+            self.assertIn('"name":"Sneat Co."', page)
+            self.assertNotIn('"name":"DALgo","url":"https://dalgo.io/"', page)
             self.assertNotIn('"@type":"TechArticle"', page)
             self.assertNotIn("BreadcrumbList", page)
             self.assertNotIn("FAQPage", page)
@@ -56,6 +58,11 @@ class ArticleSchema(unittest.TestCase):
         page = render_article(article, [article])
         self.assertIn('"@type":"TechArticle"', page)
         self.assertIn('"dependencies":"Go"', page)
+        self.assertIn(
+            '"publisher":{"@type":"Organization","@id":"https://dalgo.io/#organization","name":"Sneat Co.","url":"https://sneat.co/"}',
+            page,
+        )
+        self.assertNotIn('"publisher":{"@type":"Organization","name":"DALgo"', page)
         self.assertIn("BreadcrumbList", page)
         self.assertIn("https://dalgo.io/articles/", page)
         self.assertIn('"@type":"FAQPage"', page)

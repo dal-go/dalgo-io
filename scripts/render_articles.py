@@ -22,7 +22,7 @@ import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from seo import breadcrumb_script, page_meta
+from seo import breadcrumb_script, page_meta, publisher_organization
 from site_shell import enhance_page
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -597,7 +597,7 @@ def article_ld(article: Article) -> str:
         f'"dateModified":"{article.iso_modified}",'
         f'"mainEntityOfPage":"{article.canonical}",'
         '"author":{"@type":"Organization","name":"DALgo contributors","url":"https://dalgo.io/"},'
-        '"publisher":{"@type":"Organization","name":"DALgo","url":"https://dalgo.io/"}}'
+        f'"publisher":{ld_json(publisher_organization())}}}'
     )
 
 
@@ -618,7 +618,7 @@ def tech_article_ld(article: Article) -> str:
             "mainEntityOfPage": article.canonical,
             "dependencies": article.dependencies,
             "author": {"@type": "Organization", "name": "DALgo contributors", "url": "https://dalgo.io/"},
-            "publisher": {"@type": "Organization", "name": "DALgo", "url": "https://dalgo.io/"},
+            "publisher": publisher_organization(),
         }
     )
 

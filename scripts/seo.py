@@ -41,6 +41,13 @@ GO_LICENSE = "https://github.com/dal-go/dalgo/blob/main/LICENSE"
 TS_REPO = "https://github.com/dal-go/dalgo-js"
 TS_LICENSE = "https://github.com/dal-go/dalgo-js/blob/main/LICENSE"
 TS_ADAPTERS_REPO = "https://github.com/dal-go/dalgo-http-adapters"
+ORGANIZATION_ID = f"{SITE}/#organization"
+ORGANIZATION_NAME = "Sneat Co."
+ORGANIZATION_URL = "https://sneat.co/"
+GITHUB_ORGS = (
+    "https://github.com/sneat-co",
+    "https://github.com/dal-go",
+)
 
 CORE_REPOS = (
     (GO_REPO, "dalgo", "Go module and the main DALgo implementation."),
@@ -154,47 +161,63 @@ def breadcrumb_script(items: list[tuple[str, str]]) -> str:
     )
 
 
+def publisher_organization() -> dict:
+    return {
+        "@type": "Organization",
+        "@id": ORGANIZATION_ID,
+        "name": ORGANIZATION_NAME,
+        "url": ORGANIZATION_URL,
+    }
+
+
+def source_code_node(slug: str) -> dict:
+    if slug == "go":
+        return {
+            "@type": "SoftwareSourceCode",
+            "name": "DALgo",
+            "description": "Database Abstraction Layer (DAL) in Go language",
+            "codeRepository": GO_REPO,
+            "programmingLanguage": "Go",
+            "license": GO_LICENSE,
+            "url": f"{SITE}/go/",
+            "author": {"@id": ORGANIZATION_ID},
+        }
+    if slug == "typescript":
+        return {
+            "@type": "SoftwareSourceCode",
+            "name": "@dalgo/core",
+            "description": "Database abstraction layer for TypeScript and browser applications",
+            "codeRepository": TS_REPO,
+            "programmingLanguage": "TypeScript",
+            "license": TS_LICENSE,
+            "url": f"{SITE}/typescript/",
+            "author": {"@id": ORGANIZATION_ID},
+        }
+    raise KeyError(slug)
+
+
+def source_code_script(slug: str) -> str:
+    return json_ld_script({"@context": "https://schema.org", **source_code_node(slug)})
+
+
 def home_json_ld() -> str:
-    organization = f"{SITE}/#organization"
+    organization = publisher_organization()
+    organization["sameAs"] = list(GITHUB_ORGS)
     return json_ld_script(
         {
             "@context": "https://schema.org",
             "@graph": [
-                {
-                    "@type": "Organization",
-                    "@id": organization,
-                    "name": "DALgo",
-                    "url": f"{SITE}/",
-                    "sameAs": ["https://github.com/dal-go", GO_REPO, TS_REPO],
-                },
+                organization,
                 {
                     "@type": "WebSite",
                     "@id": f"{SITE}/#website",
                     "name": "DALgo",
                     "url": f"{SITE}/",
                     "inLanguage": ["en", "ru"],
-                    "publisher": {"@id": organization},
+                    "publisher": {"@id": ORGANIZATION_ID},
                 },
-                {
-                    "@type": "SoftwareSourceCode",
-                    "name": "DALgo",
-                    "description": "Database Abstraction Layer (DAL) in Go language",
-                    "codeRepository": GO_REPO,
-                    "programmingLanguage": "Go",
-                    "license": GO_LICENSE,
-                    "url": f"{SITE}/go/",
-                    "author": {"@id": organization},
-                },
-                {
-                    "@type": "SoftwareSourceCode",
-                    "name": "@dalgo/core",
-                    "description": "Database abstraction layer for TypeScript and browser applications",
-                    "codeRepository": TS_REPO,
-                    "programmingLanguage": "TypeScript",
-                    "license": TS_LICENSE,
-                    "url": f"{SITE}/typescript/",
-                    "author": {"@id": organization},
-                },
+                source_code_node("go"),
+                source_code_node("typescript"),
             ],
         }
     )

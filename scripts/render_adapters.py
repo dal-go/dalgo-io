@@ -25,6 +25,7 @@ from render_articles import (
     page_shell,
     render_blocks,
 )
+from seo import publisher_organization
 ROOT = Path(__file__).resolve().parents[1]
 CONTENT_DIR = ROOT / "content" / "adapters"
 PUBLIC_ADAPTERS = ROOT / "public" / "adapters"
@@ -146,7 +147,7 @@ def tech_article_ld(page: AdapterPage) -> str:
             "dependencies": "Go",
             "codeRepository": page.repo,
             "author": {"@type": "Organization", "name": "DALgo contributors", "url": "https://dalgo.io/"},
-            "publisher": {"@type": "Organization", "name": "DALgo", "url": "https://dalgo.io/"},
+            "publisher": publisher_organization(),
         }
     )
 
@@ -176,7 +177,7 @@ def article_ld(page: AdapterPage) -> str:
             "dateModified": page.iso_date,
             "mainEntityOfPage": page.canonical,
             "author": {"@type": "Organization", "name": "DALgo contributors", "url": "https://dalgo.io/"},
-            "publisher": {"@type": "Organization", "name": "DALgo", "url": "https://dalgo.io/"},
+            "publisher": publisher_organization(),
         }
     )
 
