@@ -1,6 +1,7 @@
 """Published pages keep titles, descriptions, canonical URLs, and llms.txt."""
 
 import html
+import json
 import re
 import unittest
 from pathlib import Path
@@ -8,7 +9,18 @@ from pathlib import Path
 import render_site as site
 from render_articles import load_articles
 from render_adapters import load_adapter_pages
-from seo import GO_LICENSE, GO_REPO, TS_LICENSE, TS_REPO, plain
+from seo import (
+    GITHUB_ORGS,
+    GO_LICENSE,
+    GO_REPO,
+    ORGANIZATION_ID,
+    ORGANIZATION_NAME,
+    ORGANIZATION_URL,
+    TS_LICENSE,
+    TS_REPO,
+    plain,
+    publisher_organization,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = ROOT / "public"
@@ -33,6 +45,10 @@ def meta(text: str, name: str) -> str:
     if not match:
         raise AssertionError(f"missing meta {name}")
     return html.unescape(match.group(1))
+
+
+def json_ld(text: str) -> list:
+    return [json.loads(block) for block in re.findall(r'<script type="application/ld\+json">(.*?)</script>', text, re.S)]
 
 
 def hreflang(text: str) -> dict[str, str]:
@@ -91,13 +107,56 @@ class PublishedSeo(unittest.TestCase):
     def test_home_and_landing_json_ld(self):
         for route in ("/", "/ru/"):
             text = dict(pages())[route]
-            self.assertIn('"@type":"Organization"', text)
-            self.assertIn('"@type":"WebSite"', text)
-            self.assertIn('"@type":"SoftwareSourceCode"', text)
+            blocks = json_ld(text)
+            graph = next(block["@graph"] for block in blocks if "@graph" in block)
+            organization = next(node for node in graph if node["@type"] == "Organization")
+            self.assertEqual(organization["@id"], ORGANIZATION_ID)
+            self.assertEqual(organization["name"], ORGANIZATION_NAME)
+            self.assertEqual(organization["url"], ORGANIZATION_URL)
+            self.assertEqual(organization["sameAs"], list(GITHUB_ORGS))
+            self.assertNotIn("DALgo", organization["name"])
+            website = next(node for node in graph if node["@type"] == "WebSite")
+            self.assertEqual(website["name"], "DALgo")
+            self.assertEqual(website["publisher"], {"@id": ORGANIZATION_ID})
+            codes = [node for node in graph if node["@type"] == "SoftwareSourceCode"]
+            by_repo = {node["codeRepository"]: node for node in codes}
+            self.assertEqual(set(by_repo), {GO_REPO, TS_REPO})
+            self.assertEqual(by_repo[GO_REPO]["license"], GO_LICENSE)
+            self.assertEqual(by_repo[TS_REPO]["license"], TS_LICENSE)
+            self.assertEqual(by_repo[GO_REPO]["author"], {"@id": ORGANIZATION_ID})
+            self.assertEqual(by_repo[TS_REPO]["author"], {"@id": ORGANIZATION_ID})
             self.assertIn(GO_REPO, text)
             self.assertIn(TS_REPO, text)
             self.assertIn(GO_LICENSE, text)
             self.assertIn(TS_LICENSE, text)
+        source_pages = {
+            "/go/": (GO_REPO, GO_LICENSE),
+            "/ru/go/": (GO_REPO, GO_LICENSE),
+            "/typescript/": (TS_REPO, TS_LICENSE),
+            "/ru/typescript/": (TS_REPO, TS_LICENSE),
+        }
+        rendered = dict(pages())
+        for route, (repo, license_url) in source_pages.items():
+            blocks = json_ld(rendered[route])
+            self.assertTrue(any(block.get("@type") == "BreadcrumbList" for block in blocks), route)
+            code = next(block for block in blocks if block.get("@type") == "SoftwareSourceCode")
+            self.assertEqual(code["codeRepository"], repo, route)
+            self.assertEqual(code["license"], license_url, route)
+            self.assertEqual(code["author"], {"@id": ORGANIZATION_ID}, route)
+        publisher = publisher_organization()
+        published = [
+            route
+            for route in rendered
+            if (route.startswith("/articles/") and route != "/articles/")
+            or (route.startswith("/adapters/") and route != "/adapters/" and not route.endswith("status.json"))
+        ]
+        self.assertGreaterEqual(len(published), 1)
+        for route in published:
+            blocks = json_ld(rendered[route])
+            article = next(block for block in blocks if block.get("@type") in ("Article", "TechArticle"))
+            self.assertEqual(article["publisher"], publisher, route)
+            self.assertEqual(article["author"]["name"], "DALgo contributors", route)
+            self.assertNotEqual(article["publisher"]["name"], "DALgo", route)
         landing = [route for route in dict(pages()) if route not in ("/", "/ru/") and not route.startswith("/articles/")]
         self.assertIn("/privacy/", landing)
         self.assertIn("/tugql/", landing)

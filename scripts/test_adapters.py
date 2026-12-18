@@ -31,6 +31,11 @@ class AdapterPages(unittest.TestCase):
         html = render_adapter(page, [page])
         self.assertIn('"@type":"TechArticle"', html)
         self.assertIn('"dependencies":"Go"', html)
+        self.assertIn(
+            '"publisher":{"@type":"Organization","@id":"https://dalgo.io/#organization","name":"Sneat Co.","url":"https://sneat.co/"}',
+            html,
+        )
+        self.assertNotIn('"publisher":{"@type":"Organization","name":"DALgo"', html)
         self.assertIn("BreadcrumbList", html)
         self.assertIn("https://dalgo.io/adapters/", html)
         self.assertIn("https://github.com/dal-go/dalgo2sqlite", html)

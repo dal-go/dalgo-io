@@ -117,15 +117,32 @@ const server = createServer(async (request, response) => {
       const description = await page.locator('meta[name="description"]').getAttribute('content');
       assert.ok(description && [...description].length >= 120 && [...description].length <= 160, `${route} description ${description && description.length}`);
     }
+    const jsonLd = () => page.locator('script[type="application/ld+json"]').evaluateAll((nodes) => nodes.map((node) => node.textContent || '').join('\n'));
     await page.goto(origin + '/');
-    const homeLd = await page.locator('script[type="application/ld+json"]').textContent();
+    const homeLd = await jsonLd();
     assert.match(homeLd, /"@type":"Organization"/);
+    assert.match(homeLd, /"name":"Sneat Co\."/);
+    assert.match(homeLd, /"url":"https:\/\/sneat\.co\/"/);
+    assert.match(homeLd, /https:\/\/github\.com\/sneat-co/);
+    assert.match(homeLd, /https:\/\/github\.com\/dal-go"/);
     assert.match(homeLd, /"@type":"WebSite"/);
     assert.match(homeLd, /"@type":"SoftwareSourceCode"/);
     assert.match(homeLd, /https:\/\/github\.com\/dal-go\/dalgo"/);
     assert.match(homeLd, /https:\/\/github\.com\/dal-go\/dalgo-js"/);
-    await page.goto(origin + '/go/');
-    assert.match(await page.locator('script[type="application/ld+json"]').textContent(), /BreadcrumbList/);
+    for (const [route, repo, license] of [
+      ['/go/', 'https://github.com/dal-go/dalgo', 'https://github.com/dal-go/dalgo/blob/main/LICENSE'],
+      ['/ru/go/', 'https://github.com/dal-go/dalgo', 'https://github.com/dal-go/dalgo/blob/main/LICENSE'],
+      ['/typescript/', 'https://github.com/dal-go/dalgo-js', 'https://github.com/dal-go/dalgo-js/blob/main/LICENSE'],
+      ['/ru/typescript/', 'https://github.com/dal-go/dalgo-js', 'https://github.com/dal-go/dalgo-js/blob/main/LICENSE'],
+    ]) {
+      await page.goto(origin + route);
+      const ld = await jsonLd();
+      assert.match(ld, /BreadcrumbList/, route);
+      assert.match(ld, /"@type":"SoftwareSourceCode"/, route);
+      assert.ok(ld.includes(repo), route);
+      assert.ok(ld.includes(license), route);
+      assert.match(ld, /"author":\{"@id":"https:\/\/dalgo\.io\/#organization"\}/, route);
+    }
     await page.goto(origin + '/ru/');
     const russian = await page.locator('link[rel="alternate"]').evaluateAll((links) => links.map((link) => link.hreflang + ' ' + link.href));
     assert.ok(russian.includes('ru https://dalgo.io/ru/'));
