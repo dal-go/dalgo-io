@@ -2,14 +2,15 @@
 title: Database abstraction layer for TypeScript: @dalgo/core
 slug: typescript-database-abstraction
 date: 2026-11-27
-description: TypeScript database abstraction layer explained: how @dalgo/core models records, queries, and transactions, and where Prisma or Drizzle fit better.
+updated: 2026-12-21
+description: TypeScript database abstraction layer explained: how @dalgo/core models records and queries, Kysely vs Drizzle, and where Prisma fits better.
 summary: What a database abstraction layer is in TypeScript, how @dalgo/core models records, queries, and transactions for browser and server code, a type-checked example, and an honest comparison with Prisma, Drizzle ORM, TypeORM, and Kysely.
 order: 1
 schema: techarticle
 dependencies: TypeScript
 ---
 
-[DALgo](/) is an [open-source](https://github.com/dal-go/dalgo-js) database abstraction layer for [Go](https://go.dev/) and [TypeScript](https://www.typescriptlang.org/). A database abstraction layer, or DAL, is a library that sits between application code and a database, so the program can store and load records without calling one vendor's client. An adapter is the package that connects that interface to one particular database or runtime. [`@dalgo/core`](https://github.com/dal-go/dalgo-js) is DALgo's TypeScript package: it defines keys, typed collections, structured queries, records, and transaction contracts, and it does not connect to a database by itself. It is published on [npm](https://www.npmjs.com/package/@dalgo/core), the package registry for JavaScript, as an [ECMAScript module](https://developer.mozilla.org/docs/Web/JavaScript/Guide/Modules) (ESM) under the [MIT license](https://github.com/dal-go/dalgo-js/blob/main/LICENSE). Other terms on this page: an ORM is an object-relational mapper, a library that maps program objects to rows of a relational database; SQL is Structured Query Language, the language relational databases use for queries; CRUD is create, read, update, and delete, the four basic record operations; and an SDK is a software development kit, such as the Firebase library a Firestore app imports.
+[DALgo](/) is an [open-source](https://github.com/dal-go/dalgo-js) database abstraction layer for [Go](https://go.dev/) and [TypeScript](https://www.typescriptlang.org/). A database abstraction layer, or DAL, is a library that sits between application code and a database, so the program can store and load records without calling one vendor's client. An adapter is the package that connects that interface to one particular database or runtime. [`@dalgo/core`](https://github.com/dal-go/dalgo-js) is DALgo's TypeScript package: it defines keys, typed collections, structured queries, records, and transaction contracts, and it does not connect to a database by itself. It is published on [npm](https://www.npmjs.com/package/@dalgo/core), the package registry for JavaScript, as an [ECMAScript module](https://developer.mozilla.org/docs/Web/JavaScript/Guide/Modules) (ESM) under the [MIT license](https://github.com/dal-go/dalgo-js/blob/main/LICENSE). The same package is a JavaScript database abstraction as well: the published files are JavaScript, so a JavaScript program can import it, and TypeScript additionally reads the declaration files that ship with it. Other terms on this page: an ORM is an object-relational mapper, a library that maps program objects to rows of a relational database; SQL is Structured Query Language, the language relational databases use for queries; CRUD is create, read, update, and delete, the four basic record operations; and an SDK is a software development kit, such as the Firebase library a Firestore app imports.
 
 This page is an explainer, not the product overview: the [DALgo for TypeScript](/typescript/) page is that, and the [adapter matrix](/adapters/) is the inventory of what each adapter implements. The Go side of the same idea is in [Database abstraction layer in Go](/articles/go-database-abstraction-layer/), and [Go ORM and data-access libraries compared (2026)](/articles/go-orm-comparison-2026/) is the Go counterpart of the comparison below. [DALgo vs sqlc vs ent vs bun: choosing a Go data layer](/articles/dalgo-vs-sqlc/) is the Go comparison that also covers TypeScript on the DALgo side. The [quickstart](/quickstart/) and the [FAQ](/faq/) are the shorter product pages.
 
@@ -139,7 +140,21 @@ These tools answer a different question from a database abstraction layer, and m
 | [Kysely](https://kysely.dev/) | A type-safe SQL query builder for TypeScript. | PostgreSQL, MySQL, SQL Server, SQLite, and PGlite built in; more through community dialects. | SQL-first code where compile-time checking of queries matters. See its [getting started](https://kysely.dev/docs/getting-started) guide. |
 | [Firebase SDK](https://firebase.google.com/docs/firestore) | The Cloud Firestore client library for web, mobile, and server. | Cloud Firestore only. | An app that is committed to Firestore and wants its realtime listeners and offline support directly. |
 
-Choose a SQL-first tool when the database engine is the product. If your code is relational, with joins, constraints, and migrations that you want generated from a schema, Prisma, Drizzle, TypeORM, and Kysely all give you that and `@dalgo/core` does not. DALgo's core has no schema language, no migrations, and no code generation; TugQL aside, it has no SQL builder and does not expose SQL.
+## Kysely vs Drizzle: query builder or ORM?
+
+Readers comparing Kysely vs Drizzle, or Drizzle vs Kysely, are choosing a TypeScript tool for a SQL database. The claims below come from each project's official documentation, read on 21 December 2026. This is not a benchmark, and it makes no claim about speed, bundle size, or popularity.
+
+[Kysely](https://kysely.dev/docs/intro) is a type-safe SQL query builder for TypeScript. Its introduction says it is inspired by Knex, is mainly developed for Node.js, and also runs on other JavaScript environments such as Deno and Bun. For type-safety it needs a TypeScript `Database` interface that names tables and columns; the [getting started](https://kysely.dev/docs/getting-started) guide shows that interface, and the [generating types](https://kysely.dev/docs/generating-types) page lists third-party tools that can produce it. Kysely's [migrations](https://kysely.dev/docs/migrations) page documents classic `up` and `down` files that you write, plus a schema module for data-definition statements. The same page says the optional command-line tool is not part of the core. You write those migration files yourself.
+
+[Drizzle ORM](https://orm.drizzle.team/docs/overview) is a headless TypeScript ORM. Its overview says you can define and manage database schemas in TypeScript, access data in a SQL-like or relational way, and use opt-in tools. [Drizzle Kit](https://orm.drizzle.team/docs/kit-overview) is the command-line tool for SQL database migrations with Drizzle: it can generate and run SQL migration files, push a schema to the database, and pull a schema from the database.
+
+[TypeORM](https://typeorm.io/) sits beside Drizzle for readers comparing TypeORM vs Drizzle. TypeORM's homepage calls it an ORM that supports both Data Mapper and Active Record patterns, with a query builder and migrations. Its entity example uses decorators such as `@Entity()` and `@Column()` on a class. Drizzle's overview instead shows tables declared with functions such as `pgTable` in TypeScript, and queries that look like SQL or use the relational Queries API.
+
+[`@dalgo/core`](https://github.com/dal-go/dalgo-js) is neither a query builder nor an ORM. It is a database abstraction layer: TugQL aside, it has no SQL builder and does not expose SQL. Pick Kysely or Drizzle when the work is relational SQL. Pick DALgo when the code must not name the database.
+
+The same `@dalgo/core` package works from JavaScript as well as TypeScript, so it can serve as a JavaScript database abstraction. On [dal-go/dalgo-js](https://github.com/dal-go/dalgo-js) `main`, and in the published 0.9.0 package, `package.json` sets `"type": "module"` and exports `./dist/index.js` with types at `./dist/index.d.ts`. There is no CommonJS `require` export. A JavaScript program imports the same keyed-record interface as an ECMAScript module; TypeScript additionally reads the shipped declaration files.
+
+Choose a SQL-first tool when the database engine is the product. If your code is relational, with joins, constraints, and migrations, Prisma, Drizzle, TypeORM, and Kysely are the SQL-facing tools, and `@dalgo/core` is not. DALgo's core has no schema language, no migrations, and no code generation; TugQL aside, it has no SQL builder and does not expose SQL.
 
 Choose DALgo when the unit of work is a keyed record and the store may change. That is a browser app that keeps data in IndexedDB today and Firestore tomorrow, a codebase that shares record logic between browser and server, or a test that should not need the real database. The price is a smaller common denominator: operations an adapter cannot do fail, and the TypeScript package is at 0.x. TypeORM and Kysely both list browser support, so running in the browser alone is not what separates them. The difference is the model: tables and SQL on their side, keyed records and structured queries on this one.
 
@@ -171,6 +186,14 @@ For the operations both adapters implement, yes: the example on this page keeps 
 
 No. They share concepts and are separate implementations. The Go module is `github.com/dal-go/dalgo`, and the TypeScript package is `@dalgo/core` from [dal-go/dalgo-js](https://github.com/dal-go/dalgo-js). Go adapters do not run in TypeScript, and the reverse.
 
+### What is the difference between Kysely and Drizzle?
+
+Kysely is a type-safe SQL query builder for TypeScript. Drizzle ORM is a headless TypeScript ORM with a schema in TypeScript, SQL-like and relational query APIs, and Drizzle Kit for migrations. TypeORM is a classic Active Record and Data Mapper ORM with entity classes and decorators. `@dalgo/core` is neither: it is a database abstraction layer that does not expose SQL. The [Kysely vs Drizzle](/articles/typescript-database-abstraction/#kysely-vs-drizzle-query-builder-or-orm) section above cites each project's docs.
+
+### Can I use @dalgo/core from plain JavaScript?
+
+Yes. `@dalgo/core` works from JavaScript as well as TypeScript. The package on [dal-go/dalgo-js](https://github.com/dal-go/dalgo-js) `main` and the published 0.9.0 build are ECMAScript modules: `package.json` exports `./dist/index.js` and types at `./dist/index.d.ts`. There is no CommonJS `require` export. A JavaScript program imports the same functions; TypeScript additionally reads the declaration files.
+
 ## Sources
 
 Public package metadata, documentation, and repository source, checked on 27 November 2026. This page is not a benchmark and reports no download counts, stars, or timings.
@@ -179,8 +202,9 @@ Public package metadata, documentation, and repository source, checked on 27 Nov
 - [dal-go/dalgo-http-adapters](https://github.com/dal-go/dalgo-http-adapters) with the READMEs and manifests of [`@dalgo/indexeddb`](https://www.npmjs.com/package/@dalgo/indexeddb) 0.4.1, [`@dalgo/firestore`](https://www.npmjs.com/package/@dalgo/firestore) 0.4.2, [`@dalgo/sqlite-wasm`](https://www.npmjs.com/package/@dalgo/sqlite-wasm) 0.1.0, and [`@dalgo/bigquery`](https://www.npmjs.com/package/@dalgo/bigquery) 0.3.3, and its [legacy repositories list](https://github.com/dal-go/dalgo-http-adapters/blob/main/LEGACY_REPOSITORIES.md).
 - [Adapter matrix](/adapters/) and [DALgo for TypeScript](/typescript/).
 - Prisma: [Prisma ORM documentation](https://www.prisma.io/docs/orm) (page dated 26 November 2026), [supported databases](https://www.prisma.io/docs/orm/v7/core-concepts/supported-databases), and [release status](https://www.prisma.io/docs/orm/release-status) (updated 26 November 2026).
-- Drizzle: [Drizzle ORM overview](https://orm.drizzle.team/docs/overview).
-- TypeORM: [typeorm.io](https://typeorm.io/).
-- Kysely: [kysely.dev](https://kysely.dev/) and [getting started](https://kysely.dev/docs/getting-started).
+- Drizzle: [Drizzle ORM overview](https://orm.drizzle.team/docs/overview) and [Drizzle Kit overview](https://orm.drizzle.team/docs/kit-overview), read on 21 December 2026 for the Kysely vs Drizzle section.
+- TypeORM: [typeorm.io](https://typeorm.io/), read on 21 December 2026 for the TypeORM vs Drizzle note.
+- Kysely: [kysely.dev](https://kysely.dev/), [introduction](https://kysely.dev/docs/intro), [getting started](https://kysely.dev/docs/getting-started), [generating types](https://kysely.dev/docs/generating-types), and [migrations](https://kysely.dev/docs/migrations), read on 21 December 2026 for the Kysely vs Drizzle section.
+- [`@dalgo/core` package.json on dal-go/dalgo-js `main`](https://github.com/dal-go/dalgo-js/blob/main/package.json) and the published [0.9.0 package.json](https://unpkg.com/@dalgo/core@0.9.0/package.json): ESM (`"type": "module"`), `exports["."].import` at `./dist/index.js`, `exports["."].types` at `./dist/index.d.ts`, and no CommonJS `require` export. Checked on 21 December 2026.
 - Firebase: [Cloud Firestore documentation](https://firebase.google.com/docs/firestore) (last updated 19 November 2026).
 - [TypeScript](https://www.typescriptlang.org/), [ECMAScript modules (MDN)](https://developer.mozilla.org/docs/Web/JavaScript/Guide/Modules), [npm](https://www.npmjs.com/), and Wikipedia on [database abstraction layers](https://en.wikipedia.org/wiki/Database_abstraction_layer).

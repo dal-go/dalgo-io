@@ -2,6 +2,7 @@
 title: Go ORM and data-access libraries compared (2026)
 slug: go-orm-comparison-2026
 date: 2026-11-24
+updated: 2026-12-21
 description: A 2026 golang ORM comparison of GORM, ent, bun, sqlc, sqlx, database/sql, and DALgo: what each is, how it works, and when to choose it.
 summary: A side-by-side of the main Go data-access libraries in 2026: full ORMs, SQL-first tools, and a database abstraction layer that also spans non-SQL stores. Facts come from each project's official docs; there are no benchmarks.
 order: 1
@@ -147,7 +148,7 @@ DALgo is not an ORM in the sense GORM and ent document. It is a database abstrac
 
 **Testing.** The in-memory adapter lives in the core module. The current constructor is `dalgo2memory.New(profile)`. A profile is required: `FirestoreProfile()` follows Cloud Firestore transaction rules, including a rejection of a read that follows a write inside the transaction; `SingleWriterProfile()` follows a store that serializes writers, which is the shape SQLite has. `NewDB` still exists and calls `New(FirestoreProfile())`; the package marks `NewDB` as deprecated and documents `New` with the profile written at the call site as the current API.
 
-**TypeScript.** A separate package, [`@dalgo/core`](https://github.com/dal-go/dalgo-js), carries hierarchical keys, typed collections, structured queries, and transaction-scoped writes into browser and Node code, with no database SDK of its own. It does not execute the Go functions on this page. The Go module is [MIT-licensed](https://github.com/dal-go/dalgo/blob/main/LICENSE); `@dalgo/core` is published from the same organization's [dalgo-js](https://github.com/dal-go/dalgo-js) repository ([MIT license](https://github.com/dal-go/dalgo-js/blob/main/LICENSE)). For how it works and a comparison with Prisma, Drizzle, TypeORM, and Kysely, see [Database abstraction layer for TypeScript: @dalgo/core](/articles/typescript-database-abstraction/).
+**TypeScript.** A separate package, [`@dalgo/core`](https://github.com/dal-go/dalgo-js), carries hierarchical keys, typed collections, structured queries, and transaction-scoped writes into browser and Node code, with no database SDK of its own. It does not execute the Go functions on this page. The Go module is [MIT-licensed](https://github.com/dal-go/dalgo/blob/main/LICENSE); `@dalgo/core` is published from the same organization's [dalgo-js](https://github.com/dal-go/dalgo-js) repository ([MIT license](https://github.com/dal-go/dalgo-js/blob/main/LICENSE)). For how it works and a comparison with Prisma, Drizzle, TypeORM, and Kysely, see [Database abstraction layer for TypeScript: @dalgo/core](/articles/typescript-database-abstraction/). That page also has a short [Kysely vs Drizzle](/articles/typescript-database-abstraction/#kysely-vs-drizzle-query-builder-or-orm) note: Kysely as a type-safe SQL query builder, and Drizzle as a headless TypeScript ORM.
 
 **Choose it when** the same Go functions must run against more than one store, and a test double counts. The in-memory adapter plus SQLite, Postgres, or Firestore is that situation.
 
