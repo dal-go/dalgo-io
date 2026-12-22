@@ -150,7 +150,10 @@ def render_matrix(inventory: dict, locale: str, guides: dict[str, str] | None = 
         target = requested.get(identifier)
         name = escape(target['name'] if target else adapter['name'])
         href = guides.get(identifier)
-        name_html = f'<a href="{escape(href, quote=True)}">{name}</a>' if href else name
+        link_name = name
+        if href and identifier == 'mongodb':
+            link_name = 'MongoDB in Go' if locale == 'en' else 'MongoDB в Go'
+        name_html = f'<a href="{escape(href, quote=True)}">{escape(link_name)}</a>' if href else name
         summaries = []
         for runtime in RUNTIMES:
             statuses = [capability_cell(inventory, identifier, runtime, capability)['status'] for capability in CAPABILITIES]
