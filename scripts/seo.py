@@ -407,7 +407,15 @@ def llms_documents(catalogs: dict[str, dict], adapters: dict, articles: list, ad
         + "\n".join(article_lines)
         + "\n\n## Adapter pages\n\n"
         + "\n".join(
-            _link(page.title, page.canonical, f"{page.iso_date}. {page.description} {plain(page.summary)}")
+            _link(
+                page.title,
+                page.canonical,
+                (
+                    f"{page.iso_date}, updated {page.iso_modified}. {page.description} {plain(page.summary)}"
+                    if getattr(page, "updated", None) is not None and page.updated != page.date
+                    else f"{page.iso_date}. {page.description} {plain(page.summary)}"
+                ),
+            )
             for page in (adapter_pages or [])
         )
         + "\n"

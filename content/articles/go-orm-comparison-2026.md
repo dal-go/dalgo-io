@@ -2,7 +2,7 @@
 title: Go ORM and data-access libraries compared (2026)
 slug: go-orm-comparison-2026
 date: 2026-11-24
-updated: 2026-12-21
+updated: 2026-12-22
 description: A 2026 golang ORM comparison of GORM, ent, bun, sqlc, sqlx, database/sql, and DALgo: what each is, how it works, and when to choose it.
 summary: A side-by-side of the main Go data-access libraries in 2026: full ORMs, SQL-first tools, and a database abstraction layer that also spans non-SQL stores. Facts come from each project's official docs; there are no benchmarks.
 order: 1
@@ -142,7 +142,7 @@ DALgo is not an ORM in the sense GORM and ent document. It is a database abstrac
 
 **Approach.** You write functions against [`dal.DB`](https://pkg.go.dev/github.com/dal-go/dalgo/dal#DB). Construction of the adapter belongs in `main` or in a test. SQL adapters map a key and exported struct fields onto columns; they are still DALgo adapters, not a general ORM of associations and migrations. A [repository](/articles/go-repository-pattern/) can hide `dal.DB` from callers.
 
-**Databases.** Built-in adapters in the core module include [`dalgo2memory`](https://github.com/dal-go/dalgo/tree/main/adapters/dalgo2memory) for tests and local checks, and [`dalgo2fs`](https://github.com/dal-go/dalgo/tree/main/adapters/dalgo2fs) for a filesystem tree. Separate modules include [`dalgo2sql`](https://github.com/dal-go/dalgo2sql) and the engine packages [`dalgo2postgres`](https://github.com/dal-go/dalgo2postgres), [`dalgo2sqlite`](https://github.com/dal-go/dalgo2sqlite), and [`dalgo2mysql`](https://github.com/dal-go/dalgo2mysql), plus [`dalgo2firestore`](https://github.com/dal-go/dalgo2firestore) for [Cloud Firestore](https://cloud.google.com/firestore/docs). The [adapter matrix](/adapters/) is the list of what each backend implements. A module's presence in the README is not a promise that it runs every query.
+**Databases.** Built-in adapters in the core module include [`dalgo2memory`](https://github.com/dal-go/dalgo/tree/main/adapters/dalgo2memory) for tests and local checks, and [`dalgo2fs`](https://github.com/dal-go/dalgo/tree/main/adapters/dalgo2fs) for a filesystem tree. Separate modules include [`dalgo2sql`](https://github.com/dal-go/dalgo2sql) and the engine packages [`dalgo2postgres`](https://github.com/dal-go/dalgo2postgres), [`dalgo2sqlite`](https://github.com/dal-go/dalgo2sqlite), and [`dalgo2mysql`](https://github.com/dal-go/dalgo2mysql), plus [`dalgo2firestore`](https://github.com/dal-go/dalgo2firestore) for [Cloud Firestore](https://cloud.google.com/firestore/docs). For MongoDB in Go, the read-only document-store adapter is [MongoDB in Go with DALgo](/adapters/dalgo2mongodb/). The [adapter matrix](/adapters/) is the list of what each backend implements. A module's presence in the README is not a promise that it runs every query.
 
 **Transactions.** Transactions use callback-style workers, documented in the core README: `RunReadwriteTransaction` and `RunReadonlyTransaction`. That keeps transaction lifetime scoped and lets adapters implement retries or backend-specific behavior. Options can carry isolation-level requests and a human-readable message. [Firestore in Go: CRUD and transactions with DALgo](/articles/go-firestore-tutorial/) walks the read-write path on Firestore. [Switching between PostgreSQL and Firestore in Go](/articles/switch-postgres-to-firestore/) shows what those calls share, and what still differs, when the same repository is opened on both stores.
 

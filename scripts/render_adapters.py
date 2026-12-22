@@ -46,6 +46,7 @@ class AdapterPage:
     schema: str
     repo: str
     matrix: str
+    updated: dt.date | None = None
 
     @property
     def url_path(self) -> str:
@@ -60,8 +61,20 @@ class AdapterPage:
         return self.date.isoformat()
 
     @property
+    def modified(self) -> dt.date:
+        return self.updated or self.date
+
+    @property
+    def iso_modified(self) -> str:
+        return self.modified.isoformat()
+
+    @property
     def display_date(self) -> str:
         return f"{self.date.day} {self.date.strftime('%B')} {self.date.year}"
+
+    @property
+    def display_modified(self) -> str:
+        return f"{self.modified.day} {self.modified.strftime('%B')} {self.modified.year}"
 
 
 def parse_front_matter(text: str, name: str) -> AdapterPage:
@@ -99,6 +112,14 @@ def parse_front_matter(text: str, name: str) -> AdapterPage:
         date = dt.date.fromisoformat(fields["date"])
     except ValueError as exc:
         raise SystemExit(f"{name}: date must be YYYY-MM-DD") from exc
+    updated: dt.date | None = None
+    if fields.get("updated"):
+        try:
+            updated = dt.date.fromisoformat(fields["updated"])
+        except ValueError as exc:
+            raise SystemExit(f"{name}: updated must be YYYY-MM-DD") from exc
+        if updated < date:
+            raise SystemExit(f"{name}: updated {updated.isoformat()} is before date {date.isoformat()}")
     return AdapterPage(
         title=fields["title"],
         slug=slug,
@@ -111,6 +132,7 @@ def parse_front_matter(text: str, name: str) -> AdapterPage:
         schema=schema,
         repo=repo,
         matrix=fields.get("matrix", ""),
+        updated=updated,
     )
 
 
@@ -141,7 +163,7 @@ def tech_article_ld(page: AdapterPage) -> str:
             "headline": page.title,
             "description": page.description,
             "datePublished": page.iso_date,
-            "dateModified": page.iso_date,
+            "dateModified": page.iso_modified,
             "inLanguage": "en",
             "mainEntityOfPage": page.canonical,
             "dependencies": "Go",
@@ -174,7 +196,7 @@ def article_ld(page: AdapterPage) -> str:
             "headline": page.title,
             "description": page.description,
             "datePublished": page.iso_date,
-            "dateModified": page.iso_date,
+            "dateModified": page.iso_modified,
             "mainEntityOfPage": page.canonical,
             "author": {"@type": "Organization", "name": "DALgo contributors", "url": "https://dalgo.io/"},
             "publisher": publisher_organization(),
@@ -202,12 +224,21 @@ def render_adapter(page: AdapterPage, pages: list[AdapterPage]) -> str:
     if faq:
         blocks.append(faq_ld(faq))
     json_ld = "\n".join(f'<script type="application/ld+json">{block}</script>' for block in blocks)
+    published = f'<time datetime="{page.iso_date}">{html_escape(page.display_date)}</time>'
+    if page.updated is not None and page.updated != page.date:
+        published += (
+            f' · Updated <time datetime="{page.iso_modified}">'
+            f"{html_escape(page.display_modified)}</time>"
+        )
+    extra_head = f'<meta property="article:published_time" content="{page.iso_date}" />\n'
+    if page.updated is not None and page.updated != page.date:
+        extra_head += f'<meta property="article:modified_time" content="{page.iso_modified}" />\n'
     main = f"""<main id="top">
 <article class="article">
   <header class="article-header">
     <p class="article-kicker"><a href="/adapters/">Adapters</a></p>
     <h1>{html_escape(page.title)}</h1>
-    <p class="article-meta"><time datetime="{page.iso_date}">{html_escape(page.display_date)}</time></p>
+    <p class="article-meta">{published}</p>
     <p class="article-standfirst">{html_escape(page.summary)}</p>
   </header>
   {toc_html}
@@ -227,7 +258,7 @@ def render_adapter(page: AdapterPage, pages: list[AdapterPage]) -> str:
         main=main,
         context_label="Adapters",
         context_href="/adapters/",
-        extra_head=f'<meta property="article:published_time" content="{page.iso_date}" />\n',
+        extra_head=extra_head,
     )
 
 
