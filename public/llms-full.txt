@@ -75,7 +75,7 @@ One end-to-end test suite. The shared conformance suite tests common behavior. S
 
 Transactions, the Go way. Read-only and read-write transactions are first-class. Pass a closure, get atomicity — without leaking driver-specific transaction types into your domain.
 
-Install it from npm with npm install @dalgo/core. The package has no database SDK of its own and does not connect to a database by itself; an adapter does. Source: dal-go/dalgo-js. How it works and how it compares with Prisma, Drizzle, TypeORM and Kysely: Database abstraction layer for TypeScript: @dalgo/core. For Kysely vs Drizzle, that article compares the query builder with the ORM.
+Install it from npm with npm install @dalgo/core. The package has no database SDK of its own and does not connect to a database by itself; an adapter does. Source: dal-go/dalgo-js. How it works and how it compares with Prisma, Drizzle, TypeORM and Kysely: Database abstraction layer for TypeScript: @dalgo/core. For Kysely vs Drizzle, that article compares the query builder with the ORM. Copy-pasteable coding-agent rules for @dalgo/core and Go: Free AGENTS.md & AI agent skill for DALgo.
 
 TypeScript adapters live in dalgo-http-adapters. Browser-local, browser HTTP and trusted-server adapters have separate requirements. See the Go/TypeScript and runtime matrix for source status and limitations.
 
@@ -101,7 +101,7 @@ DALgo — слой абстракции баз данных для Go и TypeScr
 
 Транзакции в духе Go. Транзакции только для чтения и для чтения и записи — полноправная часть интерфейса. Передайте замыкание — получите атомарность, не пропуская типы транзакций конкретных драйверов в предметный код.
 
-Установите пакет из npm: npm install @dalgo/core. У пакета нет собственного SDK базы данных, и сам он к базе не подключается — это делает адаптер. Исходный код: dal-go/dalgo-js. Как это устроено и чем отличается от Prisma, Drizzle, TypeORM и Kysely (статья на английском): Database abstraction layer for TypeScript: @dalgo/core. Сравнение Kysely vs Drizzle (англ.) на той же странице отделяет конструктор запросов от ORM.
+Установите пакет из npm: npm install @dalgo/core. У пакета нет собственного SDK базы данных, и сам он к базе не подключается — это делает адаптер. Исходный код: dal-go/dalgo-js. Как это устроено и чем отличается от Prisma, Drizzle, TypeORM и Kysely (статья на английском): Database abstraction layer for TypeScript: @dalgo/core. Сравнение Kysely vs Drizzle (англ.) на той же странице отделяет конструктор запросов от ORM. Готовый сниппет правил для ИИ-агентов по @dalgo/core и Go (англ.): Free AGENTS.md & AI agent skill for DALgo.
 
 TypeScript-адаптеры находятся в dalgo-http-adapters. Локальные, HTTP-браузерные и серверные адаптеры имеют разные требования. Смотрите таблицу Go/TypeScript и сред выполнения.
 
@@ -259,6 +259,7 @@ DALgo разрабатывают участники DALgo в организац�
 
 ## Articles
 
+- [Free AGENTS.md and AI agent skill for DALgo (Go, TypeScript)](https://dalgo.io/articles/free-agent-skill/): 2026-12-23. Copy-pasteable DALgo AGENTS.md and AI coding agent skill for Go and TypeScript: verified imports, transaction patterns, and in-memory test guardrails. Copy-pasteable AGENTS.md, CLAUDE.md, and Cursor rules snippets for writing idiomatic DALgo code in Go and @dalgo/core in TypeScript, verified against main.
 - [Cloudflare D1 from Go with DALgo](https://dalgo.io/articles/cloudflare-d1-go/): 2026-12-10. Cloudflare D1 from Go: the D1 HTTP query API, and DALgo's read-only dalgo2d1 adapter, which sends typed queries to a Worker. Cloudflare D1 is a serverless database with SQLite's SQL semantics. A Go service can POST SQL to the D1 HTTP API, or read through dalgo2d1, which implements dal.ReadSession and talks to a Worker instead of sending SQL.
 - [Using multiple databases in one Go service with DALgo](https://dalgo.io/articles/multi-database-go/): 2026-12-09, updated 2026-12-22. How a Go service uses multiple databases with DALgo: one dal.DB per adapter, repositories routed to each, and a transaction that stays on a single database. One Go service can open several databases at once. Each adapter gives you a dal.DB (Redis via Client.DB()), a repository is routed to the handle it needs, and a transaction stays on that one database.
 - [Hexagonal architecture in Go: storage as a port](https://dalgo.io/articles/hexagonal-architecture-go-storage/): 2026-12-04. Hexagonal architecture in Go: a storage port, DALgo adapters behind it, and why domain code does not import a database driver. Storage is a port in a Go service. The port can be a repository interface or dal.DB, and DALgo adapters are the implementations wired in main and swapped in tests.

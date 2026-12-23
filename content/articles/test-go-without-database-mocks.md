@@ -313,4 +313,4 @@ Public module source and the `go test` run on 30 November 2026. The Go listings 
 - [Testcontainers for Go](https://golang.testcontainers.org/) and the [quickstart](https://golang.testcontainers.org/quickstart/). Code: [testcontainers/testcontainers-go](https://github.com/testcontainers/testcontainers-go).
 - [`testing`](https://pkg.go.dev/testing), including `TestXxx`, [`T.Fatal`](https://pkg.go.dev/testing#T.Fatal), and [`T.Helper`](https://pkg.go.dev/testing#T.Helper).
 - [Martin Fowler, Test Double](https://martinfowler.com/bliki/TestDouble.html).
-- [Database abstraction layer in Go](/articles/go-database-abstraction-layer/), [Repository pattern in Go](/articles/go-repository-pattern/), and [DALgo vs GORM](/articles/dalgo-vs-gorm/).
+- [Database abstraction layer in Go](/articles/go-database-abstraction-layer/), [Repository pattern in Go](/articles/go-repository-pattern/), [DALgo vs GORM](/articles/dalgo-vs-gorm/), and [Free AGENTS.md & AI agent skill for DALgo](/articles/free-agent-skill/) (copy-pasteable coding-agent rules that enforce `dalgo2memory` testing).

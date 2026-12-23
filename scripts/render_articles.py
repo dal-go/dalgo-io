@@ -412,6 +412,7 @@ ARTICLE_GROUPS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
             "why-use-dalgo",
             "when-to-use-dalgo",
             "typescript-database-abstraction",
+            "free-agent-skill",
         ),
     ),
     (
