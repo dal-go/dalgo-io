@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<script src="/theme.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Free AGENTS.md and AI agent skill for DALgo (Go, TypeScript) — DALgo</title>
+<meta name="description" content="Copy-pasteable DALgo AGENTS.md and AI coding agent skill for Go and TypeScript: verified imports, transaction patterns, and in-memory test guardrails." />
+<link rel="canonical" href="https://dalgo.io/articles/free-agent-skill/" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
+<meta property="og:title" content="Free AGENTS.md and AI agent skill for DALgo (Go, TypeScript) — DALgo" />
+<meta property="og:description" content="Copy-pasteable DALgo AGENTS.md and AI coding agent skill for Go and TypeScript: verified imports, transaction patterns, and in-memory test guardrails." />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://dalgo.io/articles/free-agent-skill/" />
+<meta property="article:published_time" content="2026-12-23" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%230d1117'/><text x='50%25' y='52%25' text-anchor='middle' dominant-baseline='middle' font-family='ui-monospace,monospace' font-size='28' font-weight='700' fill='%232f81f7'>d/</text></svg>" />
+<link rel="stylesheet" href="/styles.css" />
+<script src="/analytics.js" defer></script>
+<link rel="stylesheet" href="/theme.css" />
+<script src="/site.js" defer></script>
+</head>
+<body>
+
+<header class="AppHeader" role="banner">
+  <div class="AppHeader-inner">
+    <a class="AppHeader-brand" href="/" aria-label="DALgo home">
+      <span class="AppHeader-brand-mark" aria-hidden="true">
+        <span class="brand-dal">DAL</span><span class="brand-go">go</span>
+      </span>
+    </a>
+
+
+
+    <nav class="AppHeader-nav" aria-label="Documentation"><a href="/go/">Go</a><a href="/typescript/">TypeScript</a><a href="/adapters/">Adapters</a><a href="/quickstart/">Quick Start</a></nav>
+
+    <div class="AppHeader-actions"><label class="theme-control" data-theme-control hidden><span aria-hidden="true">◐</span><select data-theme-switch aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+
+    </div>
+  </div>
+</header>
+
+<main id="top">
+<article class="article">
+  <header class="article-header">
+    <p class="article-kicker"><a href="/articles/">Articles</a></p>
+    <h1>Free AGENTS.md and AI agent skill for DALgo (Go, TypeScript)</h1>
+    <p class="article-meta"><time datetime="2026-12-23">23 December 2026</time></p>
+    <p class="article-standfirst">Copy-pasteable AGENTS.md, CLAUDE.md, and Cursor rules snippets for writing idiomatic DALgo code in Go and @dalgo/core in TypeScript, verified against main.</p>
+  </header>
+  <nav class="Box toc" aria-label="On this page"><strong>On this page</strong><ol><li><a href="#go-dalgo-snippet-for-agents-md">Go DALgo snippet for AGENTS.md</a></li>
+<li><a href="#typescript-dalgo-core-snippet-for-agents-md">TypeScript @dalgo/core snippet for AGENTS.md</a></li>
+<li><a href="#how-to-install-the-snippet-in-your-repository">How to install the snippet in your repository</a></li>
+<li><a href="#checklist-for-verifying-agent-generated-dalgo-code">Checklist for verifying agent-generated DALgo code</a></li>
+<li><a href="#faq">FAQ</a></li>
+<li><a href="#sources">Sources</a></li></ol></nav>
+  <div class="article-prose">
+<p>A Database Abstraction Layer (DAL) is a library that sits between application code and a database so business logic can read and write records without calling one vendor&#x27;s client. <a href="/go/">DALgo</a> is an <a href="https://github.com/dal-go/dalgo" rel="noopener">open-source</a> DAL for <a href="https://go.dev/" rel="noopener">Go</a> and <a href="https://www.typescriptlang.org/" rel="noopener">TypeScript</a> under the <a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT license</a>, explained in <a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go</a>. An Application Programming Interface (API) is the set of types and functions a program calls. Create, Read, Update, and Delete (CRUD) are the four basic record operations. Object-Relational Mapping (ORM) is a library pattern that maps language structs or classes to relational database rows, and Structured Query Language (SQL) is the query language relational databases use. An <code>AGENTS.md</code> file is a repository-level Markdown instruction file read by AI coding agents so they follow your project&#x27;s real imports, interfaces, and test patterns instead of guessing.</p>
+<p>This page is a free resource you can paste directly into <code>AGENTS.md</code>, <code>CLAUDE.md</code>, <code>.cursor/rules/</code>, or <code>.github/copilot-instructions.md</code>. Every package path, interface name, method signature, and error helper below was verified directly against <a href="https://github.com/dal-go/dalgo" rel="noopener"><code>dal-go/dalgo</code></a> (<code>main</code>, commit <a href="https://github.com/dal-go/dalgo/commit/ae226952435bd053ba7f6227072526d75660479e" rel="noopener"><code>ae226952435b</code></a>) and <a href="https://github.com/dal-go/dalgo-js" rel="noopener"><code>dal-go/dalgo-js</code></a> (<code>main</code>, commit <a href="https://github.com/dal-go/dalgo-js/commit/75f0efac695d9d890670fca9e294ccce9b50c4df" rel="noopener"><code>75f0efac695d</code></a>) on 23 December 2026.</p>
+<h2 id="go-dalgo-snippet-for-agents-md">Go DALgo snippet for AGENTS.md</h2>
+<p>Paste the block below into your Go repository&#x27;s <code>AGENTS.md</code> (or <code>CLAUDE.md</code> / <code>.cursor/rules/dalgo.mdc</code>). It keeps agents on the real <code>dal-go/dalgo</code> and <code>dal-go/record</code> APIs and prevents common hallucinations such as invented ORM struct tags, driver imports in domain packages, or deprecated test constructors.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">markdown</span><span class="codeblock-lang">markdown</span></div><pre><code>## DALgo (Go) database rules
+
+### Verified module imports
+- Core interfaces and transactions: `github.com/dal-go/dalgo/dal`
+- Keys, records, and not-found checks: `github.com/dal-go/record`
+- In-memory adapter for unit tests: `github.com/dal-go/dalgo/adapters/dalgo2memory`
+- Columnar recordsets (when working with tabular results): `github.com/dal-go/dalgo/recordset`
+
+### Core patterns
+- Accept `dal.DB`, `dal.ReadSession`, `dal.ReadTransaction`, or `dal.ReadwriteTransaction` in business logic instead of vendor database clients.
+- Use `*record.Key` (`record.NewKeyWithID`) and `record.Record` (`record.NewRecordWithData`), or define a typed collection handle with `dal.CollectionOf[K, T]()` where `T` implements `CollectionName() string`.
+- Perform all writes (`Insert`, `Set`, `Update`, `Delete`) inside `db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error { ... })`.
+- Perform grouped reads inside `db.RunReadonlyTransaction(ctx, func(ctx context.Context, tx dal.ReadTransaction) error { ... })`, or single reads through `dal.ReadSession` (which `dal.DB` embeds).
+- Check missing records with `record.IsNotFound(err)` or `errors.Is(err, record.ErrRecordNotFound)`. Check unsupported adapter operations with `errors.Is(err, dal.ErrNotSupported)`.
+- Test domain and repository code against `dalgo2memory.New(dalgo2memory.FirestoreProfile())` and `dalgo2memory.New(dalgo2memory.SingleWriterProfile())` using `go test` before wiring a production adapter.
+
+### Do not
+- Do not import database driver or adapter packages (such as `database/sql`, `cloud.google.com/go/firestore`, `go.mongodb.org/mongo-driver`, or `dalgo2*` adapters) into domain or business-logic packages; construct adapters only in `main`, composition-root wiring, or tests.
+- Do not invent `dal.Key`, `dal.Record`, or `dal.ReadWriteTransaction` (capital W). Keys and records live in `github.com/dal-go/record`, and the transaction interface is `dal.ReadwriteTransaction` (lowercase w).
+- Do not invent ORM struct tags, auto-migration methods, or schema-sync calls; DALgo is a database abstraction layer, not an ORM.
+- Do not call deprecated `dalgo2memory.NewDB()` in new tests; call `dalgo2memory.New(...)` with an explicit `dalgo2memory.Profile`.
+- Do not assume every adapter supports writes or transactions. Check `https://dalgo.io/adapters/status.json` (each adapter's `go.status` and `go.capabilities`, such as `"readonly"` vs `"implemented"` with `"crud"` and `"transactions"`) before targeting an adapter.</code></pre></div>
+<p>A minimal Go repository function and in-memory test following those rules looks like this:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>package todos
+
+import (
+	"context"
+
+	"github.com/dal-go/dalgo/dal"
+	"github.com/dal-go/record"
+)
+
+type Todo struct {
+	Title string
+	Done  bool
+}
+
+func (Todo) CollectionName() string { return "todos" }
+
+var Todos = dal.CollectionOf[string, Todo]()
+
+func CompleteTodo(ctx context.Context, db dal.DB, id string) (Todo, error) {
+	var updated Todo
+	err := db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		todo, err := Todos.GetData(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		todo.Done = true
+		if err := Todos.SetByID(ctx, tx, id, todo); err != nil {
+			return err
+		}
+		updated = todo
+		return nil
+	})
+	return updated, err
+}
+
+func IsMissing(err error) bool {
+	return record.IsNotFound(err)
+}</code></pre></div>
+<p>For full runnable tests using <code>dalgo2memory.New</code> with <code>dalgo2memory.FirestoreProfile()</code> and <code>dalgo2memory.SingleWriterProfile()</code>, see <a href="/articles/test-go-without-database-mocks/">Testing Go database code without mocks</a>.</p>
+<h2 id="typescript-dalgo-core-snippet-for-agents-md">TypeScript @dalgo/core snippet for AGENTS.md</h2>
+<p>For TypeScript and browser repositories that use <a href="https://github.com/dal-go/dalgo-js" rel="noopener"><code>@dalgo/core</code></a> (<a href="https://github.com/dal-go/dalgo-js/blob/main/LICENSE" rel="noopener">MIT license</a>), paste this block into <code>AGENTS.md</code>, <code>CLAUDE.md</code>, or <code>.cursor/rules/</code>. The package is published on npm at version <code>0.9.0</code> (Node &gt;=20, ECMAScript module).</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">markdown</span><span class="codeblock-lang">markdown</span></div><pre><code>## DALgo (TypeScript / @dalgo/core) database rules
+
+### Verified package imports
+- Core contracts and builders: `@dalgo/core` (`key`, `Key`, `collection`, `collectionGroup`, `Database`, `ReadSession`, `QueryExecutor`, `WriteSession`, `ReadwriteTransaction`, `RecordSnapshot`, `StructuredQuery`, `QueryPage`, `DalgoError`, `NotFoundError`, `AlreadyExistsError`, `UnsupportedError`, `CapabilityAware`, `isCapabilityAware`).
+
+### Core patterns
+- Accept `Database` (or narrow `ReadSession` / `QueryExecutor`) in application and domain modules instead of vendor SDKs.
+- Build hierarchical keys with `key("spaces", spaceId)` and `parent.child("items", itemId)`, or scope a typed collection with `collection&lt;T&gt;("items").in(parentKey)`.
+- Build immutable structured queries with `todos.query().where("done", "==", false).orderBy("rank").limit(20).build()` and run them via `db.query(...)` (which returns `QueryPage&lt;T&gt;`).
+- Narrow `RecordSnapshot&lt;T&gt;` on `snapshot.exists` before reading `snapshot.data`.
+- Perform all writes (`insert`, `set`, `update`, `delete`) inside `db.runReadwriteTransaction(async (tx) =&gt; { ... })`. TypeScript `Database` has no separate read-only transaction method; reads run on `Database` or inside the read-write callback.
+- Discover optional database capabilities at runtime with `isCapabilityAware(db)` and `await db.capabilities()` rather than branching on engine names.
+
+### Do not
+- Do not assume `@dalgo/core` connects to a database by itself; it ships no database SDK. Import adapters (such as `@dalgo/indexeddb` or `@dalgo/firestore`) only in entry-point wiring or tests.
+- Do not invent ORM decorators, schema generators, or SQL query builders on `@dalgo/core`.
+- Do not assume every TypeScript adapter supports writes, offsets, or transactions. Check `https://dalgo.io/adapters/status.json` (each adapter's `typescript.status` and `typescript.capabilities`) and the adapter's README before calling an operation.</code></pre></div>
+<p>See <a href="/typescript/">DALgo for TypeScript</a> and <a href="/articles/typescript-database-abstraction/">Database abstraction layer for TypeScript: @dalgo/core</a> for the full walkthrough and adapter table.</p>
+<h2 id="how-to-install-the-snippet-in-your-repository">How to install the snippet in your repository</h2>
+<p>Pick the file your coding agents read, or keep one canonical <code>AGENTS.md</code> and point other tools to it:</p>
+<div class="article-table-wrap"><table class="article-table"><thead><tr><th>Tool</th><th>File path</th><th>Notes</th></tr></thead><tbody><tr><td>Codex, Cursor, GitHub Copilot, and AGENTS.md-compatible agents</td><td><code>AGENTS.md</code></td><td>Place at the repository root, or in a subdirectory (for example <code>internal/storage/AGENTS.md</code>) for scoped rules.</td></tr><tr><td>Claude Code</td><td><code>CLAUDE.md</code></td><td>Paste the snippet directly or add a line referencing <code>AGENTS.md</code> so you maintain one copy.</td></tr><tr><td>Cursor project rules</td><td><code>.cursor/rules/dalgo.mdc</code></td><td>Add <code>globs: [&quot;**/*.go&quot;]</code> or <code>globs: [&quot;**/*.ts&quot;]</code> frontmatter so Cursor loads the rule only when editing matching files.</td></tr><tr><td>GitHub Copilot</td><td><code>.github/copilot-instructions.md</code></td><td>Paste the Go or TypeScript block into your repository-wide instructions file.</td></tr></tbody></table></div>
+<h2 id="checklist-for-verifying-agent-generated-dalgo-code">Checklist for verifying agent-generated DALgo code</h2>
+<p>Even with an <code>AGENTS.md</code> rule in place, verify every generated change before merging:</p>
+<ol>
+<li><strong>Run <code>go test</code> against the in-memory adapter.</strong> Exercise every new Go function by calling <code>dalgo2memory.New</code> with <code>dalgo2memory.FirestoreProfile()</code> and <code>dalgo2memory.SingleWriterProfile()</code>. <code>FirestoreProfile()</code> catches read-after-write ordering bugs inside <code>RunReadwriteTransaction</code> and optimistic-concurrency conflicts without needing a live database server.</li>
+<li><strong>Audit domain-package imports.</strong> Run <code>go list -f &#x27;{{.Imports}}&#x27; ./internal/...</code> (or your domain package paths) and confirm that no database driver or <code>dalgo2*</code> adapter package leaked out of <code>main</code> or wiring packages.</li>
+<li><strong>Check transaction and error discipline.</strong> Confirm that every write in Go runs inside <code>RunReadwriteTransaction</code> and checks <code>record.IsNotFound(err)</code>, and that every write in TypeScript runs inside <code>runReadwriteTransaction</code> and narrows <code>RecordSnapshot&lt;T&gt;</code> on <code>exists</code>.</li>
+<li><strong>Verify target adapter capabilities.</strong> Open <a href="/adapters/status.json"><code>/adapters/status.json</code></a> or the <a href="/adapters/">adapter matrix</a> and confirm that the adapter you plan to wire in production lists <code>&quot;implemented&quot;</code> (not <code>&quot;readonly&quot;</code>) and includes <code>&quot;crud&quot;</code> and <code>&quot;transactions&quot;</code> if your code writes.</li>
+</ol>
+<h2 id="faq">FAQ</h2>
+<h3 id="where-do-i-put-an-agents-md-snippet-for-dalgo">Where do I put an AGENTS.md snippet for DALgo?</h3>
+<p>Put it in an <code>AGENTS.md</code> file at the root of your repository so every coding agent that reads <code>AGENTS.md</code> picks it up automatically. In a monorepo with both Go and TypeScript services, you can place the Go block in <code>services/api/AGENTS.md</code> and the TypeScript block in <code>apps/web/AGENTS.md</code> so each agent sees only the rules for the language it is editing.</p>
+<h3 id="does-this-work-with-cursor-claude-code-and-github-copilot">Does this work with Cursor, Claude Code, and GitHub Copilot?</h3>
+<p>Yes. The snippets are plain Markdown with no vendor-specific syntax. Cursor reads <code>AGENTS.md</code> and <code>.cursor/rules/*.mdc</code> files, Claude Code reads <code>CLAUDE.md</code> (which can include or reference <code>AGENTS.md</code>), and GitHub Copilot reads <code>AGENTS.md</code> and <code>.github/copilot-instructions.md</code>.</p>
+<h3 id="does-dalgo-have-an-official-mcp-server-or-skill">Does DALgo have an official MCP server or skill?</h3>
+<p>No. As of 23 December 2026, neither <a href="https://github.com/dal-go/dalgo" rel="noopener"><code>dal-go/dalgo</code></a> nor <a href="https://github.com/dal-go/dalgo-js" rel="noopener"><code>dal-go/dalgo-js</code></a>, nor any other repository in the <code>dal-go</code> GitHub organization, publishes an official Model Context Protocol (MCP) server or packaged application-developer skill. The <code>dal-go/dalgo</code> repository does contain its own <code>AGENTS.md</code>, <code>CLAUDE.md</code>, and <code>.github/agents/</code> files, which are contributor instructions for developing the DALgo library itself rather than rules for applications that import DALgo. The snippets on this page provide the application-level rules you can copy into your own repository.</p>
+<h2 id="sources">Sources</h2>
+<p>All package paths, types, method signatures, and adapter status fields on this page were checked on 23 December 2026 against public source repositories and site data:</p>
+<ul>
+<li><a href="https://github.com/dal-go/dalgo" rel="noopener"><code>dal-go/dalgo</code></a> (<code>main</code>, commit <a href="https://github.com/dal-go/dalgo/commit/ae226952435bd053ba7f6227072526d75660479e" rel="noopener"><code>ae226952435b</code></a>, <a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT license</a>): <code>go.mod</code>, <code>dal/db_database.go</code>, <code>dal/session.go</code>, <code>dal/transaction.go</code>, <code>dal/collection.go</code>, <code>dal/errors.go</code>, <code>dal/tx_*.go</code>, <code>recordset/</code>, and <code>adapters/dalgo2memory/database.go</code>.</li>
+<li><a href="https://github.com/dal-go/dalgo-js" rel="noopener"><code>dal-go/dalgo-js</code></a> (<code>main</code>, commit <a href="https://github.com/dal-go/dalgo-js/commit/75f0efac695d9d890670fca9e294ccce9b50c4df" rel="noopener"><code>75f0efac695d</code></a>, <code>@dalgo/core</code> <code>0.9.0</code>, <a href="https://github.com/dal-go/dalgo-js/blob/main/LICENSE" rel="noopener">MIT license</a>): <code>package.json</code>, <code>src/index.ts</code>, <code>src/database.ts</code>, <code>src/key.ts</code>, <code>src/collection.ts</code>, <code>src/record.ts</code>, <code>src/query.ts</code>, <code>src/errors.ts</code>, and <code>src/capabilities.ts</code>.</li>
+<li><a href="/adapters/status.json">DALgo adapter status JSON</a> (schema version 2, audit date <code>2026-11-01</code>) and <a href="/adapters/">adapter matrix</a>.</li>
+<li><a href="/go/">DALgo for Go</a>, <a href="/typescript/">DALgo for TypeScript</a>, <a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go</a>, <a href="/articles/typescript-database-abstraction/">Database abstraction layer for TypeScript: @dalgo/core</a>, and <a href="/articles/test-go-without-database-mocks/">Testing Go database code without mocks</a>.</li>
+</ul>
+  </div>
+  <aside class="article-related"><h2>More articles</h2><ul><li><a href="/articles/cloudflare-d1-go/">Cloudflare D1 from Go with DALgo</a></li>
+<li><a href="/articles/multi-database-go/">Using multiple databases in one Go service with DALgo</a></li>
+<li><a href="/articles/hexagonal-architecture-go-storage/">Hexagonal architecture in Go: storage as a port</a></li>
+<li><a href="/articles/go-database-transactions/">Database transactions in Go: the closure pattern, read-only vs read-write</a></li>
+<li><a href="/articles/dalgo-vs-sqlc/">DALgo vs sqlc vs ent vs bun: choosing a Go data layer</a></li>
+<li><a href="/articles/test-go-without-database-mocks/">Testing Go code without a database: in-memory adapter vs a golang mock database</a></li>
+<li><a href="/articles/typescript-database-abstraction/">Database abstraction layer for TypeScript: @dalgo/core</a></li>
+<li><a href="/articles/go-orm-comparison-2026/">Go ORM and data-access libraries compared (2026)</a></li>
+<li><a href="/articles/switch-postgres-to-firestore/">Switching between PostgreSQL and Firestore in Go without rewriting business code</a></li>
+<li><a href="/articles/go-firestore-tutorial/">Firestore in Go: CRUD and transactions with DALgo</a></li>
+<li><a href="/articles/dalgo-vs-gorm/">DALgo vs GORM: a gorm alternative</a></li>
+<li><a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go: what it is and when you need one</a></li>
+<li><a href="/articles/go-repository-pattern/">Repository pattern in Go with a swappable storage backend</a></li>
+<li><a href="/articles/why-use-dalgo/">Why use DALgo</a></li>
+<li><a href="/articles/when-to-use-dalgo/">When to use DALgo, and when not to</a></li></ul></aside>
+  <p class="article-source">Source file: <a href="https://github.com/dal-go/dalgo-io/blob/main/content/articles/free-agent-skill.md"><code>content/articles/free-agent-skill.md</code></a></p>
+</article>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Free AGENTS.md and AI agent skill for DALgo (Go, TypeScript)","description":"Copy-pasteable DALgo AGENTS.md and AI coding agent skill for Go and TypeScript: verified imports, transaction patterns, and in-memory test guardrails.","datePublished":"2026-12-23","dateModified":"2026-12-23","inLanguage":"en","mainEntityOfPage":"https://dalgo.io/articles/free-agent-skill/","dependencies":"Go, TypeScript","author":{"@type":"Organization","name":"DALgo contributors","url":"https://dalgo.io/"},"publisher":{"@type":"Organization","@id":"https://dalgo.io/#organization","name":"Sneat Co.","url":"https://sneat.co/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DALgo","item":"https://dalgo.io/"},{"@type":"ListItem","position":2,"name":"Articles","item":"https://dalgo.io/articles/"},{"@type":"ListItem","position":3,"name":"Free AGENTS.md and AI agent skill for DALgo (Go, TypeScript)","item":"https://dalgo.io/articles/free-agent-skill/"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Where do I put an AGENTS.md snippet for DALgo?","acceptedAnswer":{"@type":"Answer","text":"Put it in an AGENTS.md file at the root of your repository so every coding agent that reads AGENTS.md picks it up automatically. In a monorepo with both Go and TypeScript services, you can place the Go block in services/api/AGENTS.md and the TypeScript block in apps/web/AGENTS.md so each agent sees only the rules for the language it is editing."}},{"@type":"Question","name":"Does this work with Cursor, Claude Code, and GitHub Copilot?","acceptedAnswer":{"@type":"Answer","text":"Yes. The snippets are plain Markdown with no vendor-specific syntax. Cursor reads AGENTS.md and .cursor/rules/*.mdc files, Claude Code reads CLAUDE.md (which can include or reference AGENTS.md), and GitHub Copilot reads AGENTS.md and .github/copilot-instructions.md."}},{"@type":"Question","name":"Does DALgo have an official MCP server or skill?","acceptedAnswer":{"@type":"Answer","text":"No. As of 23 December 2026, neither dal-go/dalgo nor dal-go/dalgo-js, nor any other repository in the dal-go GitHub organization, publishes an official Model Context Protocol (MCP) server or packaged application-developer skill. The dal-go/dalgo repository does contain its own AGENTS.md, CLAUDE.md, and .github/agents/ files, which are contributor instructions for developing the DALgo library itself rather than rules for applications that import DALgo. The snippets on this page provide the application-level rules you can copy into your own repository."}}]}</script>
+</main>
+
+
+<footer class="AppFooter">
+  <div class="container AppFooter-inner">
+    <ul role="list">
+      <li>&copy; <span id="year">2026</span> DALgo contributors</li>
+      <li><a href="/">DALgo</a></li>
+      <li><a href="/articles/">Articles</a></li>
+      <li><a href="/tugql/">TugQL</a></li>
+      <li><a href="https://github.com/dal-go/dalgo" rel="noopener">Core repo</a></li>
+      <li><a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT License</a></li>
+      <li><a href="/privacy/">Privacy</a></li>
+    </ul>
+    <span class="AppFooter-tag">Open-source documentation site. No accounts, no advertising.</span>
+  </div>
+<nav class="topic-footer container" data-topic-footer aria-label="Documentation"><a href="/go/">DALgo for Go</a><a href="/typescript/">DALgo for TypeScript</a><a href="/quickstart/">Quick Start</a><a href="/adapters/">Adapters and runtime support</a><a href="/why/">Why DALgo</a><a href="/collections/">Typed collections</a><a href="/interfaces/">Interfaces</a><a href="/queries/">Queries and schema</a><a href="/film/">DALgo films</a><a href="/datatug/">DALgo and DataTug</a><a href="/about/tech-stack/">Technology behind DALgo</a><a href="/faq/">DALgo FAQ</a><a href="/articles/">Articles</a><a href="/tugql/">TugQL</a></nav></footer>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+<div class="site-feedback"><button type="button" data-feedback-launcher aria-haspopup="dialog" hidden><svg class="feedback-mark" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#d4ef83"/><path d="M18 46 46 18M20 18h26v26" fill="none" stroke="#202c2a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>Suggest an improvement</button></div>
+<script id="site-feedback-widget" src="https://improveit.now/widget.js" data-space="ao58m" data-app="53707531c1e1120447e7673109bb6538" data-lang="en" data-color="#0d63e9" data-launcher="hidden" defer></script>
+<script src="/feedback.js" defer></script>
+</body>
+</html>
