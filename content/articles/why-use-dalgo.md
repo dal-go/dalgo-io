@@ -121,6 +121,7 @@ Public default branches and repository metadata, read on 27 October 2026.
 - [sneat-co/sneat-go-core](https://github.com/sneat-co/sneat-go-core) `facade/get_sneat_db.go` and `facade/root_policy.go`. [sneat-co/sneat-cli](https://github.com/sneat-co/sneat-cli) `cmd/sneat/commands/convo_storage.go` and `internal/firestoredb/firestoredb.go`.
 - [openvaultdb/openvaultdb](https://github.com/openvaultdb/openvaultdb) and [openvaultdb/openvaultdb-go](https://github.com/openvaultdb/openvaultdb-go).
 - [ingitdb/ingitdb](https://github.com/ingitdb/ingitdb), [ingitdb/ingitdb-cli](https://github.com/ingitdb/ingitdb-cli), [ingitdb/dalgo2ingitdb](https://github.com/ingitdb/dalgo2ingitdb).
+- [Git as a database in Go: inGitDB with DALgo](/articles/ingitdb-git-as-database/), for the adapter's layout, transactions, optional Git commits, and limits.
 - [datatug/datatug](https://github.com/datatug/datatug) and the `datatug-apps` workspace `package.json`.
 - [sneat-co/listus](https://github.com/sneat-co/listus) `backend/go.mod`.
 - [bots-go-framework/bots-fw](https://github.com/bots-go-framework/bots-fw) `PERSISTENCE.md` and [bots-fw-store-dalgo](https://github.com/bots-go-framework/bots-fw-store-dalgo).
