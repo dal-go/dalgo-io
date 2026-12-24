@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<script src="/theme.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Git as a database in Go: inGitDB with DALgo — DALgo</title>
+<meta name="description" content="Git as a database in Go: how the dalgo2ingitdb adapter stores DALgo records as YAML files in a Git working tree, with commits, locks, and limits." />
+<link rel="canonical" href="https://dalgo.io/articles/ingitdb-git-as-database/" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
+<meta property="og:title" content="Git as a database in Go: inGitDB with DALgo — DALgo" />
+<meta property="og:description" content="Git as a database in Go: how the dalgo2ingitdb adapter stores DALgo records as YAML files in a Git working tree, with commits, locks, and limits." />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://dalgo.io/articles/ingitdb-git-as-database/" />
+<meta property="article:published_time" content="2026-12-24" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%230d1117'/><text x='50%25' y='52%25' text-anchor='middle' dominant-baseline='middle' font-family='ui-monospace,monospace' font-size='28' font-weight='700' fill='%232f81f7'>d/</text></svg>" />
+<link rel="stylesheet" href="/styles.css" />
+<script src="/analytics.js" defer></script>
+<link rel="stylesheet" href="/theme.css" />
+<script src="/site.js" defer></script>
+</head>
+<body>
+
+<header class="AppHeader" role="banner">
+  <div class="AppHeader-inner">
+    <a class="AppHeader-brand" href="/" aria-label="DALgo home">
+      <span class="AppHeader-brand-mark" aria-hidden="true">
+        <span class="brand-dal">DAL</span><span class="brand-go">go</span>
+      </span>
+    </a>
+
+
+
+    <nav class="AppHeader-nav" aria-label="Documentation"><a href="/go/">Go</a><a href="/typescript/">TypeScript</a><a href="/adapters/">Adapters</a><a href="/quickstart/">Quick Start</a></nav>
+
+    <div class="AppHeader-actions"><label class="theme-control" data-theme-control hidden><span aria-hidden="true">◐</span><select data-theme-switch aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+
+    </div>
+  </div>
+</header>
+
+<main id="top">
+<article class="article">
+  <header class="article-header">
+    <p class="article-kicker"><a href="/articles/">Articles</a></p>
+    <h1>Git as a database in Go: inGitDB with DALgo</h1>
+    <p class="article-meta"><time datetime="2026-12-24">24 December 2026</time></p>
+    <p class="article-standfirst">Using inGitDB through the dalgo2ingitdb adapter: the on-disk layout, transactions, optional Git commits, file locking, foreign keys, a compiled Go example, and where Git as a database fits.</p>
+  </header>
+  <nav class="Box toc" aria-label="On this page"><strong>On this page</strong><ol><li><a href="#what-ingitdb-is">What inGitDB is</a></li>
+<li><a href="#how-dalgo2ingitdb-works">How dalgo2ingitdb works</a></li>
+<li><a href="#a-go-example">A Go example</a></li>
+<li><a href="#when-git-as-a-database-fits-and-when-it-does-not">When Git as a database fits, and when it does not</a></li>
+<li><a href="#compared-with-plain-files-and-with-dolt">Compared with plain files and with Dolt</a></li>
+<li><a href="#faq">FAQ</a></li>
+<li><a href="#sources">Sources</a></li></ol></nav>
+  <div class="article-prose">
+<p>Git is a distributed version-control system: it records snapshots of files as commits, and branches and pull requests are built on that history. A Database Abstraction Layer (DAL) is a library that sits between application code and a database, so the program stores and loads records without calling one vendor&#x27;s client; <a href="/go/">DALgo</a> is an <a href="https://github.com/dal-go/dalgo" rel="noopener">open-source</a> DAL for Go, and <a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go</a> explains the idea. Create, Read, Update, and Delete (CRUD) are the four basic record operations. YAML (YAML Ain&#x27;t Markup Language) and JSON (JavaScript Object Notation) are text formats for structured data. An Application Programming Interface (API) is the set of types and functions a program calls. &quot;Git as a database&quot; means keeping the records themselves as text files in a Git repository, so a data change gets a diff, a review, and a place in the commit history. <a href="https://github.com/ingitdb/dalgo2ingitdb" rel="noopener"><code>dalgo2ingitdb</code></a> is the DALgo adapter that does this for <a href="https://github.com/ingitdb/ingitdb" rel="noopener">inGitDB</a> projects.</p>
+<p>Everything below was checked on 24 December 2026 against <code>dalgo2ingitdb</code> <code>main</code> at commit <a href="https://github.com/ingitdb/dalgo2ingitdb/commit/f278fa855d31049d7c8342a6fe3d49e0a4971655" rel="noopener"><code>f278fa855d31</code></a>, which is also the commit tagged <code>v0.9.9</code>, and against the <a href="https://github.com/ingitdb/ingitdb" rel="noopener">inGitDB repository</a> <code>main</code> at commit <a href="https://github.com/ingitdb/ingitdb/commit/c3f9a352f4fe158ea3a0d07ead3c1c4b39c40ff7" rel="noopener"><code>c3f9a352f4fe</code></a>. The Go example was compiled and run against <code>dalgo2ingitdb</code> v0.9.9.</p>
+<h2 id="what-ingitdb-is">What inGitDB is</h2>
+<p>The <a href="https://github.com/ingitdb/ingitdb" rel="noopener">inGitDB README</a> describes inGitDB as &quot;an open-source versioned database that stores data in text files (JSON, YAML, columnar storage) with Git-based version control.&quot; The point is that data lives in the same repository as code, so branching, merging, and pull-request review work on records the way they work on source files. The README lists configuration, reference tables, and slowly changing data as the intended uses. The hub repository holds planning and documentation under <a href="https://github.com/ingitdb/ingitdb/blob/main/LICENSE" rel="noopener">CC0 1.0</a>; the implementation repositories, including the adapter, use the MIT license. The project site is <a href="https://ingitdb.com/" rel="noopener">ingitdb.com</a>.</p>
+<p>The on-disk layout is written down in the adapter&#x27;s <a href="https://github.com/ingitdb/dalgo2ingitdb/blob/main/FORMAT.md" rel="noopener"><code>FORMAT.md</code></a>. A project has <code>.ingitdb/root-collections.yaml</code>, which maps each top-level collection id to a path. Each collection has <code>.collection/definition.yaml</code> with its <code>record_file</code> settings (name pattern, format, and type) and its <code>columns</code>. A collection whose records are one file each keeps them under <code>$records/</code>, named by record id, for example <code>customers/$records/c1.yaml</code>. Subcollections sit under their parent record&#x27;s directory, so a contacts record <code>c1</code> under the space <code>family</code> is stored at <code>spaces/$records/family/</code> <code>contacts/$records/c1.yaml</code>, and its DALgo key is <code>spaces/family/contacts/c1</code>. <code>FORMAT.md</code> lists the record formats <code>yaml</code>, <code>json</code>, <code>md</code>, <code>csv</code>, <code>jsonl</code>, and <code>ingr</code>.</p>
+<h2 id="how-dalgo2ingitdb-works">How dalgo2ingitdb works</h2>
+<p><code>dalgo2ingitdb</code> is described in its README as &quot;the DALgo adapter for an InGitDB project stored in a local Git working tree.&quot; It is <a href="https://github.com/ingitdb/dalgo2ingitdb/blob/main/LICENSE" rel="noopener">MIT-licensed</a>. Its module depends on <code>github.com/ingitdb/ingitdb-go/ingitdb</code>, which supplies the definition reader, and on <code>github.com/gofrs/flock</code> for file locks.</p>
+<p><strong>Opening a project.</strong> The constructor is:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>func NewDatabase(projectPath string, reader ingitdb.CollectionsReader, options ...DatabaseOption) (dal.DB, error)</code></pre></div>
+<p><code>projectPath</code> must be an existing directory, or the call returns an error. The constructor does not read any collection definitions. The <code>reader</code> loads the project definition at the start of each transaction; adapter tests pass <code>validator.NewCollectionsReader()</code> from <code>github.com/ingitdb/ingitdb-go/ingitdb/validator</code>. The directory does not have to be a Git repository: a plain directory works for reads and writes, and there is simply nowhere to commit.</p>
+<p><strong>Transactions and CRUD.</strong> The returned <code>dal.DB</code> has <code>RunReadonlyTransaction</code> and <code>RunReadwriteTransaction</code>. Inside a read-write transaction the handle supports <code>Get</code>, <code>Exists</code>, <code>GetMulti</code>, <code>Insert</code>, <code>Set</code>, <code>Update</code>, <code>Delete</code>, and their multi-record forms. <code>Insert</code> of an existing key fails with an error that matches <code>record.ErrRecordExists</code>. Deleting a missing record returns nil. <code>Update</code> fails if the record does not exist, and it rejects preconditions.</p>
+<p>A read-write transaction snapshots each file before its first change. If the callback returns an error, or the optional Git commit fails, the touched files are restored to their state before the transaction. The whole transaction runs under one exclusive lock, so cooperating adapter writers on the same tree take turns.</p>
+<p><strong>Optional Git commits.</strong> A commit happens only when the transaction carries a message set with <code>dal.TxWithMessage(...)</code>, wrote at least one record file, and the project is inside a Git work tree. The adapter builds the commit with Git plumbing and a temporary index: it starts from <code>HEAD</code>, adds only the record files the transaction wrote, and moves <code>HEAD</code> with a compare-and-swap <code>update-ref</code>. Unrelated changes that were already staged are not included. The repository&#x27;s real index is not updated, though. In the run below, <code>git status</code> afterwards showed the two committed record files as staged deletions, and <code>git reset</code> put the index back in line with <code>HEAD</code>.</p>
+<p><strong>Queries.</strong> A structured query reads every record of one collection and applies <code>WHERE</code>, <code>GROUP BY</code>, <code>HAVING</code>, <code>ORDER BY</code>, offset, limit, and column projection in memory. Querying a collection that is not defined returns no rows.</p>
+<p><strong>File locking.</strong> Reads take shared advisory locks and writes take exclusive ones, using <code>gofrs/flock</code>. The <code>Database</code> type comment is blunt about the limits: on Unix <code>flock</code> is advisory, so a plain <code>git</code>, an editor, or <code>rm</code> ignores it, and locks are per file, so a change across several files is not atomic as a unit. The adapter reports <code>dal.NoConcurrency</code>, and the comment says callers must not open concurrent writing connections against the same tree. The contract is single-writer.</p>
+<p><strong>Foreign keys and computed columns.</strong> A column can name a <code>foreign_key</code> collection. <code>Insert</code>, <code>Set</code>, and <code>Update</code> check that each referenced parent record exists, and <code>Delete</code> refuses to remove a record that another record still references. A computed column is one with a formula. Writes that supply a value for a computed column are rejected, and reads add the computed values to the returned record. One thing the adapter did not do in a test run: a record missing a column marked <code>required: true</code> was stored without an error. Schema checks of that kind belong to inGitDB&#x27;s own validation tooling, such as the <code>ingitdb validate</code> command the project site describes.</p>
+<p><strong>Owner access policies.</strong> An owner can add <code>.ingitdb/access/manifest.yaml</code> with <code>enabled: true</code> and a list of policy files in the <code>tugql.org/access/v1</code> format. <code>NewDatabase</code> loads the manifest and its policies and returns a handle wrapped with DALgo&#x27;s access policies. Computed columns are not returned while owner policies are enabled. <code>WithStoredOnlyReads()</code> gives the same stored-fields-only reads for applications that enforce policies above the adapter.</p>
+<h2 id="a-go-example">A Go example</h2>
+<p>The project directory needs the registry and one collection definition before the program runs:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">text</span><span class="codeblock-lang">Text</span></div><pre><code>project/.ingitdb/root-collections.yaml      -&gt; customers: customers
+project/customers/.collection/definition.yaml</code></pre></div>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">yaml</span><span class="codeblock-lang">yaml</span></div><pre><code>record_file:
+    name: '{key}.yaml'
+    format: yaml
+    type: map[string]any
+columns:
+    name:
+        type: string
+        required: true
+    active:
+        type: bool
+columns_order:
+    - name
+    - active</code></pre></div>
+<p><code>SaveCustomer</code> and <code>ActiveCustomers</code> take a <code>dal.DB</code>. They do not import the adapter, so the same functions can be called with another DALgo adapter. Only <code>main</code> names inGitDB.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+
+	"github.com/dal-go/dalgo/dal"
+	"github.com/dal-go/record"
+	"github.com/ingitdb/dalgo2ingitdb"
+	"github.com/ingitdb/ingitdb-go/ingitdb/validator"
+)
+
+// Customer is one record in the "customers" collection.
+type Customer struct {
+	Name   string
+	Active bool
+}
+
+func (Customer) CollectionName() string { return "customers" }
+
+var Customers = dal.CollectionOf[string, Customer]()
+
+// SaveCustomer is application code: it only knows dal.DB.
+func SaveCustomer(ctx context.Context, db dal.DB, id string, c Customer) error {
+	return db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		_, err := Customers.InsertWithID(ctx, tx, id, c)
+		return err
+	}, dal.TxWithMessage("Add customer "+id))
+}
+
+// ActiveCustomers reads through a read-only transaction.
+func ActiveCustomers(ctx context.Context, db dal.DB) ([]string, error) {
+	var names []string
+	err := db.RunReadonlyTransaction(ctx, func(ctx context.Context, tx dal.ReadTransaction) error {
+		query := dal.From(dal.NewRootCollectionRef("customers", "")).NewQuery().
+			WhereField("Active", dal.Equal, true).
+			OrderBy(dal.AscendingField("Name")).
+			SelectIntoRecord(nil)
+		reader, err := tx.ExecuteQueryToRecordsReader(ctx, query)
+		if err != nil {
+			return err
+		}
+		defer reader.Close()
+		for {
+			rec, err := reader.Next()
+			if errors.Is(err, dal.ErrNoMoreRecords) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			data := rec.Data().(map[string]any)
+			names = append(names, fmt.Sprint(data["Name"]))
+		}
+	})
+	return names, err
+}
+
+func main() {
+	ctx := context.Background()
+	db, err := dalgo2ingitdb.NewDatabase("project", validator.NewCollectionsReader())
+	if err != nil {
+		log.Fatal(err)
+	}
+	for id, c := range map[string]Customer{
+		"c1": {Name: "Ada", Active: true},
+		"c2": {Name: "Grace", Active: false},
+	} {
+		if err := SaveCustomer(ctx, db, id, c); err != nil {
+			log.Fatal(err)
+		}
+	}
+	got, err := Customers.GetData(ctx, db, "c1")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("c1: %+v\n", got)
+	names, err := ActiveCustomers(ctx, db)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("active:", names)
+
+	// The second insert fails because c1 already exists, so c3 is rolled back.
+	err = db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+		if _, err := Customers.InsertWithID(ctx, tx, "c3", Customer{Name: "Alan", Active: true}); err != nil {
+			return err
+		}
+		_, err := Customers.InsertWithID(ctx, tx, "c1", Customer{Name: "Dup", Active: true})
+		return err
+	})
+	fmt.Println("rollback error is already-exists:", record.IsAlreadyExists(err))
+	exists, err := db.Exists(ctx, record.NewKeyWithID("customers", "c3"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("c3 exists after rollback:", exists)
+}</code></pre></div>
+<p>The program printed:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">text</span><span class="codeblock-lang">Text</span></div><pre><code>c1: {Name:Ada Active:true}
+active: [Ada]
+rollback error is already-exists: true
+c3 exists after rollback: false</code></pre></div>
+<p>It wrote <code>project/customers/$records/c1.yaml</code> containing <code>Name: Ada</code> and <code>Active: true</code>, and <code>git log --oneline</code> showed one commit per saved customer, <code>Add customer c1</code> and <code>Add customer c2</code>, on top of the initial commit. The field names in the file are the exported Go field names, <code>Name</code> and <code>Active</code>. Adding <code>yaml:&quot;name&quot;</code> tags to the struct did not change that in this run, and a query filtered on <code>active</code> returned nothing, which is why the query filters on <code>Active</code>. Run the same program against a copy of the directory that is not a Git repository and the records are written the same way, with no commits.</p>
+<h2 id="when-git-as-a-database-fits-and-when-it-does-not">When Git as a database fits, and when it does not</h2>
+<p>It fits when the data changes slowly and people want to review those changes:</p>
+<ul>
+<li>Configuration catalogs and feature settings that ship with the code that reads them.</li>
+<li>Reference datasets, such as country lists, tax rates, or product categories, where a wrong edit should be visible in a pull request.</li>
+<li>Documentation and metadata registries kept next to the project they describe.</li>
+<li>Small team tools where one person or one job writes at a time, and history matters more than write throughput.</li>
+<li>Data checked in CI, where a branch can be validated before it is merged.</li>
+</ul>
+<p>It is a poor fit when many writers change records at the same time. Online Transaction Processing (OLTP) is the workload of many short concurrent reads and writes, such as orders or payments. The adapter&#x27;s single-writer contract rules that out for one working tree. High write throughput, large binary files, and low-latency writes from several regions are also poor fits. PostgreSQL, SQLite, or Firestore are the stores for those workloads, and DALgo has adapters for them on the <a href="/adapters/">adapter matrix</a>.</p>
+<h2 id="compared-with-plain-files-and-with-dolt">Compared with plain files and with Dolt</h2>
+<p><strong>Plain JSON or YAML files.</strong> Reading and writing files yourself is simple, and Git versions them just as well. What you then write by hand is the rest: a schema per collection, key-to-path mapping including subcollections, locking, rollback when one of several writes fails, and referential checks. <code>dalgo2ingitdb</code> puts those behind the <code>dal.DB</code> interface, using the collection definitions in the project. If all you need is to read a few JSON files, the read-only <a href="https://github.com/dal-go/dalgo2files" rel="noopener"><code>dalgo2files</code></a> adapter is smaller.</p>
+<p><strong>Dolt.</strong> The <a href="https://docs.dolthub.com/" rel="noopener">Dolt documentation</a> describes Dolt as &quot;a SQL database you can fork, clone, branch, merge, push and pull just like a Git repository&quot;, and says &quot;Git versions files, Dolt versions tables.&quot; You connect to it like a MySQL database and run SQL. The difference from inGitDB is the storage and the interface: Dolt is a SQL server with its own storage and command-line tool, while inGitDB keeps records as text files inside an ordinary Git repository, and <code>dalgo2ingitdb</code> reaches them through DALgo&#x27;s record and structured-query API rather than SQL. Choose by which model your application already uses. This page does not compare their speed.</p>
+<h2 id="faq">FAQ</h2>
+<h3 id="does-dalgo2ingitdb-need-a-git-repository">Does dalgo2ingitdb need a Git repository?</h3>
+<p>No. <code>NewDatabase</code> only requires <code>projectPath</code> to be an existing directory. In a directory that is not a Git work tree, reads and writes work, and a transaction message does not create a commit. Commits are made only inside a Git work tree, and only when the transaction has a message and wrote at least one record file.</p>
+<h3 id="how-does-dalgo2ingitdb-handle-concurrent-writes">How does dalgo2ingitdb handle concurrent writes?</h3>
+<p>It serializes read-write transactions from cooperating adapter users with one exclusive lock per project, and it reports <code>dal.NoConcurrency</code>. Its file locks are advisory on Unix, so other programs such as <code>git</code> or an editor do not respect them. The adapter&#x27;s contract is single-writer: do not run concurrent writing connections against the same tree.</p>
+<h3 id="can-the-same-go-code-use-postgresql-or-firestore-instead-of-ingitdb">Can the same Go code use PostgreSQL or Firestore instead of inGitDB?</h3>
+<p>Yes, for the operations each adapter implements. Application functions that accept <code>dal.DB</code>, like <code>SaveCustomer</code> in the example, do not import <code>dalgo2ingitdb</code>. Which adapter is opened is decided where the program starts. Operations an adapter does not support return an error, so check the <a href="/adapters/">adapter matrix</a> for the target store.</p>
+<h3 id="when-should-you-use-git-as-a-database-in-go">When should you use Git as a database in Go?</h3>
+<p>When records change slowly and benefit from diffs, pull-request review, branches, and history: configuration, reference data, and metadata registries maintained by a small number of writers. Use a database server instead for high-concurrency OLTP workloads, heavy write traffic, or large binary data.</p>
+<h2 id="sources">Sources</h2>
+<p>Public repository source and documentation, checked on 24 December 2026.</p>
+<ul>
+<li><a href="https://github.com/ingitdb/dalgo2ingitdb" rel="noopener">ingitdb/dalgo2ingitdb</a> <code>main</code> at <a href="https://github.com/ingitdb/dalgo2ingitdb/commit/f278fa855d31049d7c8342a6fe3d49e0a4971655" rel="noopener"><code>f278fa855d31</code></a> (tag <code>v0.9.9</code>): <code>README.md</code>, <code>FORMAT.md</code>, <code>go.mod</code>, <code>database.go</code>, <code>tx_readonly.go</code>, <code>tx_readwrite.go</code>, <code>query.go</code>, <code>git_commit.go</code>, <code>filelock.go</code>, <code>foreign_keys.go</code>, <code>write_validation.go</code>, <code>computed_columns.go</code>, and <code>access_manifest.go</code>. License: <a href="https://github.com/ingitdb/dalgo2ingitdb/blob/main/LICENSE" rel="noopener">MIT</a>.</li>
+<li><a href="https://github.com/ingitdb/ingitdb" rel="noopener">ingitdb/ingitdb</a> <code>main</code> at <a href="https://github.com/ingitdb/ingitdb/commit/c3f9a352f4fe158ea3a0d07ead3c1c4b39c40ff7" rel="noopener"><code>c3f9a352f4fe</code></a>, README. License: <a href="https://github.com/ingitdb/ingitdb/blob/main/LICENSE" rel="noopener">CC0 1.0</a>.</li>
+<li><a href="https://ingitdb.com/" rel="noopener">inGitDB project site</a>.</li>
+<li><a href="https://github.com/dal-go/dalgo" rel="noopener">dal-go/dalgo</a> <code>main</code> at <a href="https://github.com/dal-go/dalgo/commit/ae226952435bd053ba7f6227072526d75660479e" rel="noopener"><code>ae226952435b</code></a>: <code>dal.DB</code>, transaction options, query builder. License: <a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT</a>.</li>
+<li><a href="https://docs.dolthub.com/" rel="noopener">Dolt documentation: What is Dolt?</a>.</li>
+<li><a href="/adapters/">Adapter matrix</a>, <a href="/articles/why-use-dalgo/">Why use DALgo</a>, and <a href="/articles/when-to-use-dalgo/">When to use DALgo, and when not to</a>.</li>
+</ul>
+  </div>
+  <aside class="article-related"><h2>More articles</h2><ul><li><a href="/articles/free-agent-skill/">Free AGENTS.md and AI agent skill for DALgo (Go, TypeScript)</a></li>
+<li><a href="/articles/cloudflare-d1-go/">Cloudflare D1 from Go with DALgo</a></li>
+<li><a href="/articles/multi-database-go/">Using multiple databases in one Go service with DALgo</a></li>
+<li><a href="/articles/hexagonal-architecture-go-storage/">Hexagonal architecture in Go: storage as a port</a></li>
+<li><a href="/articles/go-database-transactions/">Database transactions in Go: the closure pattern, read-only vs read-write</a></li>
+<li><a href="/articles/dalgo-vs-sqlc/">DALgo vs sqlc vs ent vs bun: choosing a Go data layer</a></li>
+<li><a href="/articles/test-go-without-database-mocks/">Testing Go code without a database: in-memory adapter vs a golang mock database</a></li>
+<li><a href="/articles/typescript-database-abstraction/">Database abstraction layer for TypeScript: @dalgo/core</a></li>
+<li><a href="/articles/go-orm-comparison-2026/">Go ORM and data-access libraries compared (2026)</a></li>
+<li><a href="/articles/switch-postgres-to-firestore/">Switching between PostgreSQL and Firestore in Go without rewriting business code</a></li>
+<li><a href="/articles/go-firestore-tutorial/">Firestore in Go: CRUD and transactions with DALgo</a></li>
+<li><a href="/articles/dalgo-vs-gorm/">DALgo vs GORM: a gorm alternative</a></li>
+<li><a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go: what it is and when you need one</a></li>
+<li><a href="/articles/go-repository-pattern/">Repository pattern in Go with a swappable storage backend</a></li>
+<li><a href="/articles/why-use-dalgo/">Why use DALgo</a></li>
+<li><a href="/articles/when-to-use-dalgo/">When to use DALgo, and when not to</a></li></ul></aside>
+  <p class="article-source">Source file: <a href="https://github.com/dal-go/dalgo-io/blob/main/content/articles/ingitdb-git-as-database.md"><code>content/articles/ingitdb-git-as-database.md</code></a></p>
+</article>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Git as a database in Go: inGitDB with DALgo","description":"Git as a database in Go: how the dalgo2ingitdb adapter stores DALgo records as YAML files in a Git working tree, with commits, locks, and limits.","datePublished":"2026-12-24","dateModified":"2026-12-24","inLanguage":"en","mainEntityOfPage":"https://dalgo.io/articles/ingitdb-git-as-database/","dependencies":"Go","author":{"@type":"Organization","name":"DALgo contributors","url":"https://dalgo.io/"},"publisher":{"@type":"Organization","@id":"https://dalgo.io/#organization","name":"Sneat Co.","url":"https://sneat.co/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DALgo","item":"https://dalgo.io/"},{"@type":"ListItem","position":2,"name":"Articles","item":"https://dalgo.io/articles/"},{"@type":"ListItem","position":3,"name":"Git as a database in Go: inGitDB with DALgo","item":"https://dalgo.io/articles/ingitdb-git-as-database/"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Does dalgo2ingitdb need a Git repository?","acceptedAnswer":{"@type":"Answer","text":"No. NewDatabase only requires projectPath to be an existing directory. In a directory that is not a Git work tree, reads and writes work, and a transaction message does not create a commit. Commits are made only inside a Git work tree, and only when the transaction has a message and wrote at least one record file."}},{"@type":"Question","name":"How does dalgo2ingitdb handle concurrent writes?","acceptedAnswer":{"@type":"Answer","text":"It serializes read-write transactions from cooperating adapter users with one exclusive lock per project, and it reports dal.NoConcurrency. Its file locks are advisory on Unix, so other programs such as git or an editor do not respect them. The adapter's contract is single-writer: do not run concurrent writing connections against the same tree."}},{"@type":"Question","name":"Can the same Go code use PostgreSQL or Firestore instead of inGitDB?","acceptedAnswer":{"@type":"Answer","text":"Yes, for the operations each adapter implements. Application functions that accept dal.DB, like SaveCustomer in the example, do not import dalgo2ingitdb. Which adapter is opened is decided where the program starts. Operations an adapter does not support return an error, so check the adapter matrix for the target store."}},{"@type":"Question","name":"When should you use Git as a database in Go?","acceptedAnswer":{"@type":"Answer","text":"When records change slowly and benefit from diffs, pull-request review, branches, and history: configuration, reference data, and metadata registries maintained by a small number of writers. Use a database server instead for high-concurrency OLTP workloads, heavy write traffic, or large binary data."}}]}</script>
+</main>
+
+
+<footer class="AppFooter">
+  <div class="container AppFooter-inner">
+    <ul role="list">
+      <li>&copy; <span id="year">2026</span> DALgo contributors</li>
+      <li><a href="/">DALgo</a></li>
+      <li><a href="/articles/">Articles</a></li>
+      <li><a href="/tugql/">TugQL</a></li>
+      <li><a href="https://github.com/dal-go/dalgo" rel="noopener">Core repo</a></li>
+      <li><a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT License</a></li>
+      <li><a href="/privacy/">Privacy</a></li>
+    </ul>
+    <span class="AppFooter-tag">Open-source documentation site. No accounts, no advertising.</span>
+  </div>
+<nav class="topic-footer container" data-topic-footer aria-label="Documentation"><a href="/go/">DALgo for Go</a><a href="/typescript/">DALgo for TypeScript</a><a href="/quickstart/">Quick Start</a><a href="/adapters/">Adapters and runtime support</a><a href="/why/">Why DALgo</a><a href="/collections/">Typed collections</a><a href="/interfaces/">Interfaces</a><a href="/queries/">Queries and schema</a><a href="/film/">DALgo films</a><a href="/datatug/">DALgo and DataTug</a><a href="/about/tech-stack/">Technology behind DALgo</a><a href="/faq/">DALgo FAQ</a><a href="/articles/">Articles</a><a href="/tugql/">TugQL</a></nav></footer>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+<div class="site-feedback"><button type="button" data-feedback-launcher aria-haspopup="dialog" hidden><svg class="feedback-mark" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#d4ef83"/><path d="M18 46 46 18M20 18h26v26" fill="none" stroke="#202c2a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>Suggest an improvement</button></div>
+<script id="site-feedback-widget" src="https://improveit.now/widget.js" data-space="ao58m" data-app="53707531c1e1120447e7673109bb6538" data-lang="en" data-color="#0d63e9" data-launcher="hidden" defer></script>
+<script src="/feedback.js" defer></script>
+</body>
+</html>
