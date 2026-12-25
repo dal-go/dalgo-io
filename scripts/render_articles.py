@@ -413,6 +413,7 @@ ARTICLE_GROUPS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
             "when-to-use-dalgo",
             "typescript-database-abstraction",
             "free-agent-skill",
+            "what-is-tugql",
         ),
     ),
     (
