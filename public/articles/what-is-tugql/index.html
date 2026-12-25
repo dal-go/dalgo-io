@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<script src="/theme.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>What is TugQL? A YAML query format for structured queries — DALgo</title>
+<meta name="description" content="What is TugQL? A YAML query format for Go with lossless serialization of dal.StructuredQuery, canonical output, strict checks, and a text syntax." />
+<link rel="canonical" href="https://dalgo.io/articles/what-is-tugql/" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
+<meta property="og:title" content="What is TugQL? A YAML query format for structured queries — DALgo" />
+<meta property="og:description" content="What is TugQL? A YAML query format for Go with lossless serialization of dal.StructuredQuery, canonical output, strict checks, and a text syntax." />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://dalgo.io/articles/what-is-tugql/" />
+<meta property="article:published_time" content="2026-12-25" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%230d1117'/><text x='50%25' y='52%25' text-anchor='middle' dominant-baseline='middle' font-family='ui-monospace,monospace' font-size='28' font-weight='700' fill='%232f81f7'>d/</text></svg>" />
+<link rel="stylesheet" href="/styles.css" />
+<script src="/analytics.js" defer></script>
+<link rel="stylesheet" href="/theme.css" />
+<script src="/site.js" defer></script>
+</head>
+<body>
+
+<header class="AppHeader" role="banner">
+  <div class="AppHeader-inner">
+    <a class="AppHeader-brand" href="/" aria-label="DALgo home">
+      <span class="AppHeader-brand-mark" aria-hidden="true">
+        <span class="brand-dal">DAL</span><span class="brand-go">go</span>
+      </span>
+    </a>
+
+
+
+    <nav class="AppHeader-nav" aria-label="Documentation"><a href="/go/">Go</a><a href="/typescript/">TypeScript</a><a href="/adapters/">Adapters</a><a href="/quickstart/">Quick Start</a></nav>
+
+    <div class="AppHeader-actions"><label class="theme-control" data-theme-control hidden><span aria-hidden="true">◐</span><select data-theme-switch aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+
+    </div>
+  </div>
+</header>
+
+<main id="top">
+<article class="article">
+  <header class="article-header">
+    <p class="article-kicker"><a href="/articles/">Articles</a></p>
+    <h1>What is TugQL? A YAML query format for structured queries</h1>
+    <p class="article-meta"><time datetime="2026-12-25">25 December 2026</time></p>
+    <p class="article-standfirst">A practical explainer of TugQL YAML in Go: why keep structured queries as YAML, how Serialize and Deserialize round-trip dal.StructuredQuery, how the TugQL text syntax fits in, and when SQL or an ORM is the better tool.</p>
+  </header>
+  <nav class="Box toc" aria-label="On this page"><strong>On this page</strong><ol><li><a href="#the-package">The package</a></li>
+<li><a href="#two-representations-yaml-and-text">Two representations: YAML and text</a></li>
+<li><a href="#what-tugql-yaml-covers">What TugQL YAML covers</a></li>
+<li><a href="#yaml-examples">YAML examples</a></li>
+<li><a href="#go-example">Go example</a></li>
+<li><a href="#why-keep-queries-as-yaml">Why keep queries as YAML</a></li>
+<li><a href="#when-not-to-use-tugql">When not to use TugQL</a></li>
+<li><a href="#faq">FAQ</a></li>
+<li><a href="#sources">Sources</a></li></ol></nav>
+  <div class="article-prose">
+<p>YAML (YAML Ain&#x27;t Markup Language) is a text format for structured data that people can read and edit. An Abstract Syntax Tree (AST) is the tree of nodes a program builds from a query, where each node is one part such as a source, a filter, or a sort order. A Database Abstraction Layer (DAL) is a library that sits between application code and a database, so the program reads records without calling one vendor&#x27;s client; <a href="/go/">DALgo</a> is an <a href="https://github.com/dal-go/dalgo" rel="noopener">open-source</a> DAL for Go, described in <a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go</a>. SQL (Structured Query Language) is the text language relational databases use for queries. JSON (JavaScript Object Notation) is another text format for structured data, and an Application Programming Interface (API) is the set of types and functions a program calls. TugQL is a YAML query format for DALgo: it writes a <code>dal.StructuredQuery</code>, DALgo&#x27;s structured query AST, as a YAML document and reads it back. The package reference and the node-to-YAML mapping table are on the <a href="/tugql/">TugQL page</a>. This article is the practical side: why you would keep a query as YAML, how the round trip works in Go, and where it stops being the right tool.</p>
+<p>The facts below were checked on 25 December 2026 against <a href="https://github.com/dal-go/dalgo" rel="noopener"><code>dal-go/dalgo</code></a> <code>main</code> at commit <a href="https://github.com/dal-go/dalgo/commit/c665389b01c892adbe2727b49d65f03d8142364b" rel="noopener"><code>c665389b01c8</code></a>, which is also the commit tagged <code>v0.105.6</code>. The Go code was compiled and run against that checkout.</p>
+<h2 id="the-package">The package</h2>
+<p>TugQL YAML lives in <a href="https://github.com/dal-go/dalgo/tree/main/tugql" rel="noopener"><code>github.com/dal-go/dalgo/tugql</code></a>, inside the DALgo Go module, which is under the <a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT license</a>. There is no separate <code>tugql/go.mod</code>, so you add it with the module:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">text</span><span class="codeblock-lang">Text</span></div><pre><code>go get github.com/dal-go/dalgo</code></pre></div>
+<p>The package imports <code>github.com/dal-go/dalgo/dal</code> and <code>gopkg.in/yaml.v3</code>. Its <code>doc.go</code> says it &quot;adds no YAML dependency to dal&quot;, and no file in <code>dal/</code> imports a YAML library.</p>
+<p>The four YAML functions are:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>func Serialize(q dal.StructuredQuery) ([]byte, error)
+func Deserialize(data []byte) (dal.StructuredQuery, error)
+func SerializeTugQL(q dal.StructuredQuery) ([]byte, error)
+func DeserializeTugQL(data []byte) (dal.StructuredQuery, error)</code></pre></div>
+<p><code>SerializeTugQL</code> and <code>DeserializeTugQL</code> call <code>Serialize</code> and <code>Deserialize</code>. <code>tugql.Equal(a, b dal.StructuredQuery) bool</code> compares two queries structurally, which is how the round-trip tests check the result.</p>
+<h2 id="two-representations-yaml-and-text">Two representations: YAML and text</h2>
+<p>The package README describes two forms that meet at the same <code>dal.StructuredQuery</code>.</p>
+<p><strong>TugQL YAML</strong> is the serialization. <code>Serialize</code> turns a query into a canonical YAML document, and <code>Deserialize</code> turns the document back into a query. It is meant for storing, diffing, and passing queries, not for typing them from scratch.</p>
+<p><strong>TugQL text</strong> is an additive authoring syntax that reads like SQL with the clauses in a different order: <code>parameters (...)</code> comes first and <code>select ...</code> comes last. <code>ParseTugQL(source string)</code> returns a <code>TugQLDocument</code> and diagnostics. <code>ResolveTugQL(doc, context)</code> checks the document against schemas the caller authorizes in <code>TugQLResolveContext.AuthorizedSchemas</code> and lowers supported constructs into a <code>dal.StructuredQuery</code>, available as <code>TugQLResolved.Query</code>. <code>FormatTugQL(doc, options)</code> formats the source. The README states that the text form &quot;does not replace or change&quot; the YAML <code>Serialize</code>/<code>Deserialize</code> APIs.</p>
+<p>So a query written as text can be resolved and then saved as YAML, and a YAML file can be loaded and executed without any text parsing.</p>
+<h2 id="what-tugql-yaml-covers">What TugQL YAML covers</h2>
+<p>The README&#x27;s covered subset is a recursive <code>From</code> tree over root <code>CollectionRef</code> sources, <code>Where</code>, <code>GroupBy</code>, <code>Having</code>, <code>OrderBy</code>, <code>Limit</code>/<code>Offset</code>, and the <code>Columns</code> projection. Expressions include fields, constants, arrays, parameters, arithmetic, aggregate functions, and <code>COUNT(*)</code>. Conditions include comparisons, <code>and</code>/<code>or</code> groups, and the null tests <code>isNull</code> and <code>isNotNull</code>. The operators listed in the mapping table are <code>==</code>, <code>In</code>, <code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code>, and <code>&lt;=</code>; the package&#x27;s operator table also accepts <code>NotIn</code>.</p>
+<p><code>Serialize</code> rejects what it cannot represent, with an error, instead of dropping it. The README names <code>CollectionGroupRef</code> or a parented <code>CollectionRef</code>, a cursor (<code>StartFrom</code>), and operators outside the supported set. In a run against <code>main</code>, serializing a query with <code>StartFrom</code> returned <code>query is not representable as TugQL: cursor (StartFrom) is not supported by TugQL</code>, and a collection-group source returned <code>query is not representable as TugQL: unsupported From source dal.CollectionGroupRef</code>. <code>StartAfter</code> cursors are rejected the same way in <code>serialize.go</code>.</p>
+<p><code>Deserialize</code> is strict too. It decodes with <code>KnownFields(true)</code>, so an unknown key is an error, and it rejects a file with more than one YAML document. On bad input it returns an error and no partial query.</p>
+<h2 id="yaml-examples">YAML examples</h2>
+<p>These two files are copied from <a href="https://github.com/dal-go/dalgo/tree/main/tugql/examples" rel="noopener"><code>tugql/examples/</code></a>. The first selects two columns, renames one, sorts, and pages with <code>limit</code> and <code>offset</code>:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">yaml</span><span class="codeblock-lang">yaml</span></div><pre><code>from:
+  name: products
+  alias: p
+columns:
+  - field: name
+  - field: price
+    as: amount
+orderBy:
+  - field: name
+  - field: price
+    desc: true
+limit: 25
+offset: 50</code></pre></div>
+<p>The second nests an <code>or</code> group inside an <code>and</code> group, with an <code>In</code> list:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">yaml</span><span class="codeblock-lang">yaml</span></div><pre><code>from:
+  name: users
+columns:
+  - field: id
+  - field: name
+where:
+  and:
+    - op: '&gt;='
+      left:
+        field: age
+      right:
+        value: 18
+    - or:
+        - op: In
+          left:
+            field: status
+          right:
+            values:
+              - active
+              - pending
+        - op: ==
+          left:
+            field: country
+          right:
+            value: US
+orderBy:
+  - field: name
+limit: 100</code></pre></div>
+<p>Both files load with <code>Deserialize</code>. Neither is in canonical key order, though. <code>Serialize</code> writes <code>columns</code> after <code>limit</code> and <code>offset</code>, so re-serializing either file gives a structurally equal query but different bytes. <code>aggregation.tugql.yaml</code> in the same folder was already canonical and came back byte-identical.</p>
+<h2 id="go-example">Go example</h2>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>package main
+
+import (
+	"bytes"
+	"fmt"
+	"log"
+	"os"
+
+	"github.com/dal-go/dalgo/tugql"
+)
+
+func main() {
+	data, err := os.ReadFile("examples/columns-paged.tugql.yaml")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// YAML -&gt; dal.StructuredQuery
+	q, err := tugql.Deserialize(data)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("from:", q.From().Base().Name(), "limit:", q.Limit(), "offset:", q.Offset())
+
+	// dal.StructuredQuery -&gt; canonical YAML, then back again
+	out, err := tugql.Serialize(q)
+	if err != nil {
+		log.Fatal(err)
+	}
+	again, err := tugql.Deserialize(out)
+	if err != nil {
+		log.Fatal(err)
+	}
+	twice, err := tugql.Serialize(again)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("structurally equal:", tugql.Equal(q, again))
+	fmt.Println("input equals canonical:", bytes.Equal(data, out))
+	fmt.Println("second serialization identical:", bytes.Equal(out, twice))
+
+	// Strict decoding: an unknown key is an error.
+	_, err = tugql.Deserialize([]byte("from:\n  name: users\n  colour: red\n"))
+	fmt.Println("unknown key error:", err)
+}</code></pre></div>
+<p>Output:</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">text</span><span class="codeblock-lang">Text</span></div><pre><code>from: products limit: 25 offset: 50
+structurally equal: true
+input equals canonical: false
+second serialization identical: true
+unknown key error: invalid TugQL YAML: yaml: unmarshal errors:
+  field colour not found in from</code></pre></div>
+<p>The text form, using the README&#x27;s own example, resolved <code>from Invoice as i</code> / <code>select i.Id</code> against an authorized <code>Invoice</code> schema with one <code>Id</code> field. <code>resolved.Query</code> serialized to a document with <code>from.name: Invoice</code>, <code>from.alias: i</code>, and one column <code>Id</code> with <code>source: i</code>. Selecting <code>i.Secret</code>, which the schema does not list, produced one diagnostic with code <code>unauthorized_field</code>. <code>FormatTugQL</code> returned the source unchanged with no diagnostics.</p>
+<h2 id="why-keep-queries-as-yaml">Why keep queries as YAML</h2>
+<ul>
+<li><strong>Saved queries in Git.</strong> A canonical YAML file diffs line by line, and a reviewer can read the filter without running anything. After the first canonical serialization, later round trips are byte-identical, so re-saving a query does not create noise in the diff. This suits repositories that keep data and configuration as files, as described in <a href="/articles/ingitdb-git-as-database/">Git as a database in Go: inGitDB with DALgo</a>. <a href="/datatug/">DataTug</a> is one project that points at portable queries in TugQL.</li>
+<li><strong>Validation before runtime.</strong> The package publishes a JSON Schema (draft 2020-12) generated from the Go types, <code>schema/schema.json</code>, so an editor or a CI job can check a <code>.tugql.yaml</code> file without Go. The schema and examples are listed on <a href="/tugql/#artifacts">/tugql/</a> and at <a href="/tugql/examples/">/tugql/examples/</a>.</li>
+<li><strong>One query shape across backends.</strong> The file describes a <code>dal.StructuredQuery</code>, and a DALgo adapter decides how to run it. Each adapter supports a different subset, so check the <a href="/adapters/">adapter matrix</a> for the store you target; an adapter that cannot run a construct returns an error.</li>
+<li><strong>Handoff between tools and a Go backend.</strong> A UI, a CLI, or a coding agent can send a YAML document, and the backend rejects unknown keys instead of ignoring them. With the text form, <code>ResolveTugQL</code> also checks names against the schemas the caller authorizes.</li>
+</ul>
+<h2 id="when-not-to-use-tugql">When not to use TugQL</h2>
+<ul>
+<li><strong>Vendor-specific SQL.</strong> Window functions, database-specific hints, and DDL or migrations are outside the structured query model. Write that SQL directly, or use a generator such as <a href="/articles/dalgo-vs-sqlc/">sqlc</a>.</li>
+<li><strong>Writes.</strong> TugQL YAML serializes read queries. Inserts, updates, and deletes go through DALgo transactions, described in <a href="/articles/go-database-transactions/">Database transactions in Go</a>.</li>
+<li><strong>Cursor paging and collection groups.</strong> <code>StartFrom</code>, <code>StartAfter</code>, <code>CollectionGroupRef</code>, and parented collections are rejected by <code>Serialize</code>. Code that depends on them should keep the query in Go or use the driver&#x27;s own API.</li>
+<li><strong>Queries that already live in Go.</strong> If a query is built once in code and never stored or exchanged, building the <code>dal.StructuredQuery</code> directly is simpler than writing YAML for it.</li>
+</ul>
+<p>An ORM maps objects to tables and usually generates SQL. TugQL does neither: it stores a query that DALgo already models. The comparison of Go ORMs and query tools is in <a href="/articles/go-orm-comparison-2026/">Go ORM and data-access libraries compared (2026)</a>.</p>
+<h2 id="faq">FAQ</h2>
+<h3 id="is-tugql-a-replacement-for-sql">Is TugQL a replacement for SQL?</h3>
+<p>No. TugQL YAML is a YAML serialization of DALgo&#x27;s <code>dal.StructuredQuery</code> for a read-only subset of queries. The separate TugQL text syntax looks like SQL but puts <code>parameters</code> first and <code>select</code> last. SQL with vendor-specific features stays with the database driver.</p>
+<h3 id="does-tugql-support-write-queries-like-insert-or-update">Does TugQL support write queries like INSERT or UPDATE?</h3>
+<p>No. TugQL YAML covers the read-only structured query model. Writes in DALgo happen inside transactions on the database handle.</p>
+<h3 id="what-is-the-difference-between-tugql-yaml-and-the-tugql-text-syntax">What is the difference between TugQL YAML and the TugQL text syntax?</h3>
+<p>TugQL YAML is the storage form: <code>Serialize</code> and <code>Deserialize</code> convert between YAML and <code>dal.StructuredQuery</code>. The text syntax is for authoring: <code>ParseTugQL</code> parses it, <code>ResolveTugQL</code> checks it against authorized schemas and lowers it to the same <code>dal.StructuredQuery</code>, and <code>FormatTugQL</code> formats it.</p>
+<h3 id="does-adding-tugql-pull-a-yaml-dependency-into-dal">Does adding TugQL pull a YAML dependency into dal?</h3>
+<p>No. The <code>tugql</code> package uses <code>gopkg.in/yaml.v3</code>, and the package documentation says it adds no YAML dependency to <code>dal</code>. It is part of the <code>github.com/dal-go/dalgo</code> module.</p>
+<h2 id="sources">Sources</h2>
+<p>Public repository source and site pages, checked on 25 December 2026.</p>
+<ul>
+<li><a href="https://github.com/dal-go/dalgo" rel="noopener">dal-go/dalgo</a> <code>main</code> at <a href="https://github.com/dal-go/dalgo/commit/c665389b01c892adbe2727b49d65f03d8142364b" rel="noopener"><code>c665389b01c8</code></a> (tag <code>v0.105.6</code>): <a href="https://github.com/dal-go/dalgo/blob/main/tugql/README.md" rel="noopener"><code>tugql/README.md</code></a>, <code>tugql/doc.go</code>, <code>tugql/serialize.go</code>, <code>tugql/deserialize.go</code>, <code>tugql/operators.go</code>, <code>tugql/tugql_api.go</code>, <code>tugql/tugql_resolve.go</code>, <code>tugql/tugql_format.go</code>, <a href="https://github.com/dal-go/dalgo/tree/main/tugql/examples" rel="noopener"><code>tugql/examples/</code></a>, and <code>tugql/schema/</code>. License: <a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT</a>.</li>
+<li><a href="/tugql/">TugQL YAML in Go</a> and <a href="/tugql/examples/">TugQL examples</a>.</li>
+<li><a href="/datatug/">DataTug and DALgo</a>, <a href="/articles/ingitdb-git-as-database/">Git as a database in Go: inGitDB with DALgo</a>, and <a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go</a>.</li>
+</ul>
+  </div>
+  <aside class="article-related"><h2>More articles</h2><ul><li><a href="/articles/ingitdb-git-as-database/">Git as a database in Go: inGitDB with DALgo</a></li>
+<li><a href="/articles/free-agent-skill/">Free AGENTS.md and AI agent skill for DALgo (Go, TypeScript)</a></li>
+<li><a href="/articles/cloudflare-d1-go/">Cloudflare D1 from Go with DALgo</a></li>
+<li><a href="/articles/multi-database-go/">Using multiple databases in one Go service with DALgo</a></li>
+<li><a href="/articles/hexagonal-architecture-go-storage/">Hexagonal architecture in Go: storage as a port</a></li>
+<li><a href="/articles/go-database-transactions/">Database transactions in Go: the closure pattern, read-only vs read-write</a></li>
+<li><a href="/articles/dalgo-vs-sqlc/">DALgo vs sqlc vs ent vs bun: choosing a Go data layer</a></li>
+<li><a href="/articles/test-go-without-database-mocks/">Testing Go code without a database: in-memory adapter vs a golang mock database</a></li>
+<li><a href="/articles/typescript-database-abstraction/">Database abstraction layer for TypeScript: @dalgo/core</a></li>
+<li><a href="/articles/go-orm-comparison-2026/">Go ORM and data-access libraries compared (2026)</a></li>
+<li><a href="/articles/switch-postgres-to-firestore/">Switching between PostgreSQL and Firestore in Go without rewriting business code</a></li>
+<li><a href="/articles/go-firestore-tutorial/">Firestore in Go: CRUD and transactions with DALgo</a></li>
+<li><a href="/articles/dalgo-vs-gorm/">DALgo vs GORM: a gorm alternative</a></li>
+<li><a href="/articles/go-database-abstraction-layer/">Database abstraction layer in Go: what it is and when you need one</a></li>
+<li><a href="/articles/go-repository-pattern/">Repository pattern in Go with a swappable storage backend</a></li>
+<li><a href="/articles/why-use-dalgo/">Why use DALgo</a></li>
+<li><a href="/articles/when-to-use-dalgo/">When to use DALgo, and when not to</a></li></ul></aside>
+  <p class="article-source">Source file: <a href="https://github.com/dal-go/dalgo-io/blob/main/content/articles/what-is-tugql.md"><code>content/articles/what-is-tugql.md</code></a></p>
+</article>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"What is TugQL? A YAML query format for structured queries","description":"What is TugQL? A YAML query format for Go with lossless serialization of dal.StructuredQuery, canonical output, strict checks, and a text syntax.","datePublished":"2026-12-25","dateModified":"2026-12-25","inLanguage":"en","mainEntityOfPage":"https://dalgo.io/articles/what-is-tugql/","dependencies":"Go","author":{"@type":"Organization","name":"DALgo contributors","url":"https://dalgo.io/"},"publisher":{"@type":"Organization","@id":"https://dalgo.io/#organization","name":"Sneat Co.","url":"https://sneat.co/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DALgo","item":"https://dalgo.io/"},{"@type":"ListItem","position":2,"name":"Articles","item":"https://dalgo.io/articles/"},{"@type":"ListItem","position":3,"name":"What is TugQL? A YAML query format for structured queries","item":"https://dalgo.io/articles/what-is-tugql/"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Is TugQL a replacement for SQL?","acceptedAnswer":{"@type":"Answer","text":"No. TugQL YAML is a YAML serialization of DALgo's dal.StructuredQuery for a read-only subset of queries. The separate TugQL text syntax looks like SQL but puts parameters first and select last. SQL with vendor-specific features stays with the database driver."}},{"@type":"Question","name":"Does TugQL support write queries like INSERT or UPDATE?","acceptedAnswer":{"@type":"Answer","text":"No. TugQL YAML covers the read-only structured query model. Writes in DALgo happen inside transactions on the database handle."}},{"@type":"Question","name":"What is the difference between TugQL YAML and the TugQL text syntax?","acceptedAnswer":{"@type":"Answer","text":"TugQL YAML is the storage form: Serialize and Deserialize convert between YAML and dal.StructuredQuery. The text syntax is for authoring: ParseTugQL parses it, ResolveTugQL checks it against authorized schemas and lowers it to the same dal.StructuredQuery, and FormatTugQL formats it."}},{"@type":"Question","name":"Does adding TugQL pull a YAML dependency into dal?","acceptedAnswer":{"@type":"Answer","text":"No. The tugql package uses gopkg.in/yaml.v3, and the package documentation says it adds no YAML dependency to dal. It is part of the github.com/dal-go/dalgo module."}}]}</script>
+</main>
+
+
+<footer class="AppFooter">
+  <div class="container AppFooter-inner">
+    <ul role="list">
+      <li>&copy; <span id="year">2026</span> DALgo contributors</li>
+      <li><a href="/">DALgo</a></li>
+      <li><a href="/articles/">Articles</a></li>
+      <li><a href="/tugql/">TugQL</a></li>
+      <li><a href="https://github.com/dal-go/dalgo" rel="noopener">Core repo</a></li>
+      <li><a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT License</a></li>
+      <li><a href="/privacy/">Privacy</a></li>
+    </ul>
+    <span class="AppFooter-tag">Open-source documentation site. No accounts, no advertising.</span>
+  </div>
+<nav class="topic-footer container" data-topic-footer aria-label="Documentation"><a href="/go/">DALgo for Go</a><a href="/typescript/">DALgo for TypeScript</a><a href="/quickstart/">Quick Start</a><a href="/adapters/">Adapters and runtime support</a><a href="/why/">Why DALgo</a><a href="/collections/">Typed collections</a><a href="/interfaces/">Interfaces</a><a href="/queries/">Queries and schema</a><a href="/film/">DALgo films</a><a href="/datatug/">DALgo and DataTug</a><a href="/about/tech-stack/">Technology behind DALgo</a><a href="/faq/">DALgo FAQ</a><a href="/articles/">Articles</a><a href="/tugql/">TugQL</a></nav></footer>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+<div class="site-feedback"><button type="button" data-feedback-launcher aria-haspopup="dialog" hidden><svg class="feedback-mark" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#d4ef83"/><path d="M18 46 46 18M20 18h26v26" fill="none" stroke="#202c2a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>Suggest an improvement</button></div>
+<script id="site-feedback-widget" src="https://improveit.now/widget.js" data-space="ao58m" data-app="53707531c1e1120447e7673109bb6538" data-lang="en" data-color="#0d63e9" data-launcher="hidden" defer></script>
+<script src="/feedback.js" defer></script>
+</body>
+</html>
