@@ -2,6 +2,7 @@
 title: "Cloudflare D1 in Go with DALgo: the dalgo2d1 adapter"
 slug: dalgo2d1
 date: 2026-12-10
+updated: 2026-12-28
 description: "Cloudflare D1 in Go with DALgo: dalgo2d1 is a read-only adapter that sends typed JSON queries to a Worker and implements dal.ReadSession."
 summary: dalgo2d1 is the read-only Go adapter for Cloudflare D1. It implements dal.ReadSession, posts allowlisted JSON queries to a Worker, and does not send SQL or implement dal.DB.
 order: 5
@@ -12,7 +13,7 @@ matrix: cloudflare-d1
 
 [DALgo](/) is an [open-source](https://github.com/dal-go/dalgo) database abstraction layer for [Go](https://go.dev/); the Go module is [`github.com/dal-go/dalgo`](https://github.com/dal-go/dalgo). A DAL, short for [database abstraction layer](/articles/go-database-abstraction-layer/), is a library that sits between application code and a database so the program can store and load records without calling one vendor's client. An adapter is the package that implements that interface for one store. [Cloudflare D1](https://developers.cloudflare.com/d1/) is Cloudflare's managed, serverless database with SQLite's SQL semantics and Worker and HTTP API access. SQL is short for Structured Query Language. HTTP is short for Hypertext Transfer Protocol. An API is an application programming interface. [`dalgo2d1`](https://github.com/dal-go/dalgo2d1) is the [MIT-licensed](https://github.com/dal-go/dalgo2d1/blob/main/LICENSE) read-only D1 adapter for DALgo. [CRUD](https://en.wikipedia.org/wiki/Create,_read,_update_and_delete), short for create, read, update, and delete, names the four record operations; this module implements the read.
 
-This page is the reference for [`github.com/dal-go/dalgo2d1`](https://github.com/dal-go/dalgo2d1). [Cloudflare D1 from Go with DALgo](/articles/cloudflare-d1-go/) is the walkthrough, including the plain D1 HTTP query API and the SQLite rehearsal. The [adapter matrix](/adapters/#adapter-cloudflare-d1) is the inventory row. [SQLite in Go with DALgo: the dalgo2sqlite adapter](/adapters/dalgo2sqlite/) is the in-process engine that accepted the same read functions. The [quick start](/quickstart/) and the [FAQ](/faq/) are the shorter product pages.
+This page is the reference for [`github.com/dal-go/dalgo2d1`](https://github.com/dal-go/dalgo2d1). [Cloudflare D1 from Go with DALgo](/articles/cloudflare-d1-go/) is the walkthrough, including the plain D1 HTTP query API and the SQLite rehearsal. The [adapter matrix](/adapters/#adapter-cloudflare-d1) is the inventory row. [SQLite in Go with DALgo: pure-Go dalgo2sqlite adapter](/adapters/dalgo2sqlite/) is the in-process engine that accepted the same read functions. The [quick start](/quickstart/) and the [FAQ](/faq/) are the shorter product pages.
 
 ## What dalgo2d1 is
 
