@@ -120,7 +120,10 @@ def adapter_cards(loc: str, catalog: dict, adapters: dict) -> str:
         guide = card.get("guide")
         guide_html = ""
         if guide:
-            label = "Adapter page" if loc == "en" else "Страница адаптера"
+            if card["id"] == "dalgo2sqlite":
+                label = "SQLite in Go" if loc == "en" else "SQLite в Go"
+            else:
+                label = "Adapter page" if loc == "en" else "Страница адаптера"
             guide_html = (
                 f'\n        <p class="adapter-guide"><a href="{html.escape(guide, quote=True)}">{label}</a></p>'
             )

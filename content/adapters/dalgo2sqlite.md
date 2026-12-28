@@ -1,8 +1,9 @@
 ---
-title: SQLite in Go with DALgo: the dalgo2sqlite adapter
+title: "Go SQLite driver with DALgo: the dalgo2sqlite adapter"
 slug: dalgo2sqlite
 date: 2026-11-25
-description: "Golang SQLite with DALgo: the dalgo2sqlite adapter opens a SQLite file or memory DB in Go, and gives records, queries, transactions, and schema through dal.DB."
+updated: 2026-12-28
+description: "Go SQLite driver with DALgo: dalgo2sqlite opens a SQLite file or memory database in Golang, with records, queries, transactions, and schema through dal.DB."
 summary: dalgo2sqlite is the SQLite-specific DALgo driver for Go. It opens a file or an in-memory database with the pure-Go modernc.org/sqlite driver, wraps dalgo2sql to provide dal.DB, and adds SQLite schema introspection, DDL, and a single-writer concurrency hint.
 order: 1
 schema: techarticle
@@ -10,7 +11,7 @@ repo: https://github.com/dal-go/dalgo2sqlite
 matrix: sqlite
 ---
 
-[DALgo](/) is an [open-source](https://github.com/dal-go/dalgo) database abstraction layer for [Go](https://go.dev/) and TypeScript; the Go module is [`github.com/dal-go/dalgo`](https://github.com/dal-go/dalgo). A DAL, short for [database abstraction layer](/articles/go-database-abstraction-layer/), is a library that sits between application code and a database so the program can store and load records without calling one vendor's client; [Wikipedia](https://en.wikipedia.org/wiki/Database_abstraction_layer) uses the same name. An adapter, or driver in this module's own wording, is the package that implements that interface for one kind of store. [SQLite](https://sqlite.org/docs.html) is a small, file-based [SQL](https://en.wikipedia.org/wiki/SQL) database engine — SQL is short for Structured Query Language, the language relational databases use for queries — that commonly lives in a single file or in memory. [`dalgo2sqlite`](https://github.com/dal-go/dalgo2sqlite) is the [MIT-licensed](https://github.com/dal-go/dalgo2sqlite/blob/main/LICENSE) SQLite adapter for DALgo: it opens that engine and returns a [`dal.DB`](https://pkg.go.dev/github.com/dal-go/dalgo/dal#DB). [CRUD](https://en.wikipedia.org/wiki/Create,_read,_update_and_delete), short for create, read, update, and delete, names the four record operations on that handle. [DDL](https://en.wikipedia.org/wiki/Data_definition_language), short for data definition language, is the SQL that creates, alters, and drops tables and indexes. [CGo](https://pkg.go.dev/cmd/cgo) is the Go toolchain's way of calling C code; this adapter's SQLite driver does not need it.
+[DALgo](/) is an [open-source](https://github.com/dal-go/dalgo) database abstraction layer for [Go](https://go.dev/) and TypeScript; Go is also called Golang. The Go module is [`github.com/dal-go/dalgo`](https://github.com/dal-go/dalgo). A DAL, short for [database abstraction layer](/articles/go-database-abstraction-layer/), is a library that sits between application code and a database so the program can store and load records without calling one vendor's client; [Wikipedia](https://en.wikipedia.org/wiki/Database_abstraction_layer) uses the same name. An adapter, or driver in this module's own wording, is the package that implements that interface for one kind of store. [SQLite](https://sqlite.org/docs.html) is a small, file-based [SQL](https://en.wikipedia.org/wiki/SQL) database engine — SQL is short for Structured Query Language, the language relational databases use for queries — that commonly lives in a single file or in memory. [`dalgo2sqlite`](https://github.com/dal-go/dalgo2sqlite) is the [MIT-licensed](https://github.com/dal-go/dalgo2sqlite/blob/main/LICENSE) SQLite adapter for DALgo: it opens that engine and returns a [`dal.DB`](https://pkg.go.dev/github.com/dal-go/dalgo/dal#DB). [CRUD](https://en.wikipedia.org/wiki/Create,_read,_update_and_delete), short for create, read, update, and delete, names the four record operations on that handle. [DDL](https://en.wikipedia.org/wiki/Data_definition_language), short for data definition language, is the SQL that creates, alters, and drops tables and indexes. [CGo](https://pkg.go.dev/cmd/cgo) is the Go toolchain's way of calling C code; this adapter's SQLite driver does not need it.
 
 This page is the reference for the Go module [`github.com/dal-go/dalgo2sqlite`](https://github.com/dal-go/dalgo2sqlite). The [adapter matrix](/adapters/) lists what the SQLite row implements. A broader survey of Go data-access libraries is in [Go ORM and data-access libraries compared (2026)](/articles/go-orm-comparison-2026/); ORM is short for [object-relational mapping](https://en.wikipedia.org/wiki/Object%E2%80%93relational_mapping). [Repository pattern in Go](/articles/go-repository-pattern/) puts a smaller interface in front of `dal.DB`. [Switching between PostgreSQL and Firestore in Go](/articles/switch-postgres-to-firestore/) is a walkthrough of the same record calls on two other stores. [DALgo vs GORM](/articles/dalgo-vs-gorm/) is the head-to-head with GORM. The [quickstart](/quickstart/) and the [FAQ](/faq/) are the shorter product pages.
 
@@ -27,11 +28,17 @@ The module README calls dalgo2sqlite a SQLite-specific DALgo driver. It wraps [`
 
 The facts on this page were checked against [dalgo2sqlite v0.6.5](https://github.com/dal-go/dalgo2sqlite/tree/v0.6.5) (commit `64d9e69adc5ab68ad0272b1c402ffb796aee320e` on `main`), which depends on [dalgo v0.102.6](https://github.com/dal-go/dalgo/tree/v0.102.6), [dalgo2sql v0.32.0](https://github.com/dal-go/dalgo2sql), [record v0.1.5](https://github.com/dal-go/record), and [modernc.org/sqlite v1.63.0](https://pkg.go.dev/modernc.org/sqlite@v1.63.0). A short create, read, update, and delete program compiled and ran with `CGO_ENABLED=0` against those versions on 25 November 2026, on a temporary SQLite file, on `:memory:`, and on `file:memdb1?mode=memory&cache=shared`.
 
-## The SQLite driver: modernc.org/sqlite, pure Go
+## Choosing a Go SQLite driver
 
-dalgo2sqlite registers [`modernc.org/sqlite`](https://pkg.go.dev/modernc.org/sqlite), a [pure-Go transpilation](https://pkg.go.dev/modernc.org/sqlite#section-readme) of the SQLite C library, and opens the database with `sql.Open("sqlite", dbPath)`. The driver name is `"sqlite"`, not `"sqlite3"`. The package comment and the README both state that this build uses `CGO_ENABLED=0`.
+A Go SQLite driver is a [`database/sql`](https://pkg.go.dev/database/sql) driver that opens SQLite. Two widely used drivers are [`modernc.org/sqlite`](https://pkg.go.dev/modernc.org/sqlite) and [`github.com/mattn/go-sqlite3`](https://github.com/mattn/go-sqlite3).
 
-The README records the earlier driver: the module previously used the [cgo](https://pkg.go.dev/cmd/cgo) binding [`github.com/mattn/go-sqlite3`](https://github.com/mattn/go-sqlite3). The current module does not import that package. Official SQLite documentation is at [sqlite.org/docs.html](https://sqlite.org/docs.html).
+[`modernc.org/sqlite`](https://pkg.go.dev/modernc.org/sqlite) describes itself as [pure-Go SQLite, no cgo](https://pkg.go.dev/modernc.org/sqlite#section-readme). It is a transpilation of the SQLite C library. The driver name it registers is `"sqlite"`.
+
+[`github.com/mattn/go-sqlite3`](https://github.com/mattn/go-sqlite3) is a sqlite3 driver for Go using `database/sql`. Its [README](https://github.com/mattn/go-sqlite3) says it is a cgo package: a build needs `CGO_ENABLED=1` and a `gcc` compiler on the path. Examples in that repository open the driver with the name `"sqlite3"`.
+
+dalgo2sqlite uses `modernc.org/sqlite`. Current `main` of [dal-go/dalgo2sqlite](https://github.com/dal-go/dalgo2sqlite) (commit `3466943b839af9cd032b5cac46ee7dc8a3af7e85`, checked on 28 December 2026) requires [`modernc.org/sqlite` v1.64.0](https://pkg.go.dev/modernc.org/sqlite@v1.64.0) in [`go.mod`](https://github.com/dal-go/dalgo2sqlite/blob/main/go.mod) and does not require `github.com/mattn/go-sqlite3`. The package imports `_ "modernc.org/sqlite"` and opens the database with `sql.Open("sqlite", dbPath)`. The driver name is `"sqlite"`, not `"sqlite3"`. The package comment and the README both state that this build uses `CGO_ENABLED=0`. The README records the earlier driver: the module previously used the [cgo](https://pkg.go.dev/cmd/cgo) binding `github.com/mattn/go-sqlite3`.
+
+DALgo is not a SQLite driver. It is an abstraction layer. SQL stores are reached through [`dalgo2sql`](https://github.com/dal-go/dalgo2sql), which wraps a `*sql.DB` from `database/sql`. The [dalgo2sql README](https://github.com/dal-go/dalgo2sql) says `database/sql` is an abstraction and the consumer chooses the underlying driver. `dalgo2sql.NewDatabase` takes that `*sql.DB`. dalgo2sqlite opens SQLite with `modernc.org/sqlite`, then wraps the `*sql.DB` with `dalgo2sql.NewDatabase` to provide `dal.DB`. Official SQLite documentation is at [sqlite.org/docs.html](https://sqlite.org/docs.html).
 
 ## Install and constructors
 
@@ -181,6 +188,14 @@ dalgo2sqlite is the SQLite-specific DALgo adapter for Go. It opens a SQLite file
 
 No. The current module registers `modernc.org/sqlite`, a pure-Go port of SQLite, and opens it with the `"sqlite"` driver name. The README and package comment state that this path uses `CGO_ENABLED=0`. The earlier cgo binding `github.com/mattn/go-sqlite3` is not a dependency of the current module.
 
+### Which SQLite driver should I use in Go (Golang)?
+
+For dalgo2sqlite, the module already chooses [`modernc.org/sqlite`](https://pkg.go.dev/modernc.org/sqlite), a pure-Go driver that does not need CGo. If you open SQLite yourself through `database/sql`, `modernc.org/sqlite` is the pure-Go option and [`github.com/mattn/go-sqlite3`](https://github.com/mattn/go-sqlite3) is the cgo option that needs a C compiler. DALgo sits above those drivers: dalgo2sqlite opens the driver, then dalgo2sql wraps the `*sql.DB`.
+
+### Does dalgo2sqlite need CGo?
+
+No. Current `main` of [`github.com/dal-go/dalgo2sqlite`](https://github.com/dal-go/dalgo2sqlite) registers `modernc.org/sqlite` and opens it with the `"sqlite"` driver name. That driver documents itself as pure-Go SQLite with no cgo. The package comment and README state `CGO_ENABLED=0`. The earlier cgo binding `github.com/mattn/go-sqlite3` is not a dependency of the current module.
+
 ### Can I use an in-memory SQLite database with DALgo?
 
 Yes. `NewDatabase` and `NewDatabaseWithOptions` pass the path to `sql.Open("sqlite", dbPath)`. The program checked for this page opened `:memory:` and `file:memdb1?mode=memory&cache=shared` as well as a regular file. Use a file in the same way when you want the data to outlive the process.
@@ -195,10 +210,11 @@ Use SQLite when the store should be in-process: a local app, an embedded tool, o
 
 ## Sources
 
-Public module documentation and source, checked on 25 November 2026.
+Public module documentation and source, checked on 25 November 2026. The driver choice, `go.mod`, and `database.go` on current `main` were checked again on 28 December 2026.
 
-- [dal-go/dalgo2sqlite](https://github.com/dal-go/dalgo2sqlite) v0.6.5, commit `64d9e69adc5ab68ad0272b1c402ffb796aee320e`, including `NewDatabase`, `NewDatabaseWithOptions`, `RunReadonlyTransaction`, `RunReadwriteTransaction`, schema and DDL types, and the `modernc.org/sqlite` driver registration (`sql.Open("sqlite", dbPath)`, `CGO_ENABLED=0`). License: [MIT](https://github.com/dal-go/dalgo2sqlite/blob/main/LICENSE).
-- [dal-go/dalgo](https://github.com/dal-go/dalgo) v0.102.6, [dal-go/dalgo2sql](https://github.com/dal-go/dalgo2sql) v0.32.0 (the version dalgo2sqlite v0.6.5 requires), [dal-go/record](https://github.com/dal-go/record) v0.1.5. DALgo license: [MIT](https://github.com/dal-go/dalgo/blob/main/LICENSE).
-- [modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite@v1.63.0) v1.63.0, the driver dalgo2sqlite v0.6.5 imports. The earlier cgo driver is documented in the dalgo2sqlite README as [`github.com/mattn/go-sqlite3`](https://github.com/mattn/go-sqlite3).
+- [dal-go/dalgo2sqlite](https://github.com/dal-go/dalgo2sqlite) v0.6.5, commit `64d9e69adc5ab68ad0272b1c402ffb796aee320e`, including `NewDatabase`, `NewDatabaseWithOptions`, `RunReadonlyTransaction`, `RunReadwriteTransaction`, schema and DDL types, and the `modernc.org/sqlite` driver registration (`sql.Open("sqlite", dbPath)`, `CGO_ENABLED=0`). Current `main` commit `3466943b839af9cd032b5cac46ee7dc8a3af7e85` still requires `modernc.org/sqlite` v1.64.0 and still opens `"sqlite"`. License: [MIT](https://github.com/dal-go/dalgo2sqlite/blob/main/LICENSE).
+- [dal-go/dalgo](https://github.com/dal-go/dalgo) v0.102.6, [dal-go/dalgo2sql](https://github.com/dal-go/dalgo2sql) v0.32.0 (the version dalgo2sqlite v0.6.5 requires), [dal-go/record](https://github.com/dal-go/record) v0.1.5. DALgo license: [MIT](https://github.com/dal-go/dalgo/blob/main/LICENSE). Current dalgo2sqlite `main` requires dalgo v0.105.6, dalgo2sql v0.32.9, and record `v0.1.6-0.20261201094123-a7001b3b931a`. [dalgo2sql `NewDatabase`](https://github.com/dal-go/dalgo2sql/blob/main/database.go) takes a `*sql.DB`.
+- [modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite) — the package page titles the README "Pure-Go SQLite, no cgo". v1.63.0 is the driver dalgo2sqlite v0.6.5 imports; current `main` requires v1.64.0.
+- [`github.com/mattn/go-sqlite3`](https://github.com/mattn/go-sqlite3) README: a sqlite3 driver for `database/sql` that is a cgo package and needs `CGO_ENABLED=1` and `gcc`. The earlier cgo driver is documented in the dalgo2sqlite README.
 - [SQLite documentation](https://sqlite.org/docs.html).
 - [Adapter matrix](/adapters/) SQLite row, and the dalgo2sql README on `StructuredQueryDialect: "sqlite"`, `compileStructuredSQL`, identifier quoting, and the `?` placeholder.
