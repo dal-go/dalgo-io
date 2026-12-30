@@ -151,7 +151,7 @@ class ArticleSchema(unittest.TestCase):
         articles = load_articles()
         article = next(item for item in articles if item.slug == "go-database-abstraction-layer")
         self.assertEqual(article.date.isoformat(), "2026-11-07")
-        self.assertEqual(article.updated.isoformat(), "2026-12-11")
+        self.assertEqual(article.updated.isoformat(), "2026-12-30")
         self.assertGreaterEqual(len(article.description), 120)
         self.assertLessEqual(len(article.description), 160)
         self.assertIn("data abstraction layer", article.description)
@@ -179,7 +179,7 @@ class ArticleSchema(unittest.TestCase):
         )
         self.assertIn("sqlc transactions", page)
         self.assertIn('"datePublished":"2026-11-07"', page)
-        self.assertIn('"dateModified":"2026-12-11"', page)
+        self.assertIn('"dateModified":"2026-12-30"', page)
 
 
 if __name__ == "__main__":

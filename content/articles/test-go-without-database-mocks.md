@@ -2,7 +2,7 @@
 title: Testing Go code without a database: in-memory adapter vs a golang mock database
 slug: test-go-without-database-mocks
 date: 2026-11-30
-updated: 2026-12-28
+updated: 2026-12-30
 description: Go test without a database: a golang mock database, a hand-written fake, DALgo's in-memory adapter, and a real-database integration test.
 summary: RenameUser takes dal.DB and a transaction. The same function is tested with DALgo's generated mock and with the in-memory adapter, beside a hand-written fake and a real-database integration test.
 order: 1
@@ -133,7 +133,7 @@ One detail is easy to miss. `dal.NewDB`'s `RunReadwriteTransaction` does not run
 
 The core module also has [`dalgo2fs`](https://github.com/dal-go/dalgo/tree/v0.104.1/adapters/dalgo2fs), a filesystem-backed `dal.DB` opened with `NewDB(dirPath)`. At v0.104.1 its database `Get` stats a file and fills a `*fileRecord`; any other record is marked `dal.ErrNotSupported`. Its transaction `Get` returns `dal.ErrNotImplementedYet`, and its transaction `Set` returns `dal.ErrNotSupported`. That is not a stand-in for `RenameUser`.
 
-[`dalgo2files`](https://github.com/dal-go/dalgo2files) is a separate module, [MIT-licensed](https://github.com/dal-go/dalgo2files/blob/main/LICENSE), whose README describes filesystem storage in human-readable formats such as JSON. On 30 November 2026 the `NewDB` comment on `main` said the driver has no working write path yet. `RunReadwriteTransaction` returns `dal.ErrNotImplementedYet`. `RunReadonlyTransaction` returns `dal.ErrNotSupported`. `Get` and `Exists` are implemented for JSON records according to a schema definition. Query methods return `dal.ErrNotImplementedYet`. This page did not execute a read against that adapter. The transaction in `RenameUser` cannot run there: `RunReadwriteTransaction` returns `dal.ErrNotImplementedYet` before the callback.
+[`dalgo2files`](https://github.com/dal-go/dalgo2files) is a separate module, [MIT-licensed](https://github.com/dal-go/dalgo2files/blob/main/LICENSE), whose README describes filesystem storage in human-readable formats such as JSON. On 30 November 2026 the `NewDB` comment on `main` said the driver has no working write path yet. `RunReadwriteTransaction` returns `dal.ErrNotImplementedYet`. `RunReadonlyTransaction` returns `dal.ErrNotSupported`. `Get` and `Exists` are implemented for JSON records according to a schema definition. Query methods return `dal.ErrNotImplementedYet`. This page did not execute a read against that adapter. The transaction in `RenameUser` cannot run there: `RunReadwriteTransaction` returns `dal.ErrNotImplementedYet` before the callback. The module reference is [Read JSON files as a database in Go: the dalgo2files adapter](/adapters/dalgo2files/).
 
 A SQLite file is a different tool. [`dalgo2sqlite`](https://github.com/dal-go/dalgo2sqlite) is a SQL adapter, and the [SQLite in Go reference](/adapters/dalgo2sqlite/) documents it. [Database abstraction layer in Go](/articles/go-database-abstraction-layer/) ran the same record functions on `dalgo2memory` and on a temporary SQLite file. This page did not re-run that SQLite test. A pass on memory is not a pass on SQLite: an adapter that cannot run a call returns `dal.ErrNotSupported`, which is the contract the core README states.
 
@@ -309,7 +309,7 @@ Public module source and the `go test` run on 30 November 2026. The Go listings 
 
 - [dal-go/dalgo](https://github.com/dal-go/dalgo) v0.104.1: `dal.NewDB`, `dal.DB`, `mocks/mock_dal`, and `dalgo2memory.New`, `FirestoreProfile`, and `SingleWriterProfile`. License: [MIT](https://github.com/dal-go/dalgo/blob/main/LICENSE). The module's `go.mod` requires `go.uber.org/mock` v0.6.0 and `github.com/dal-go/record` v0.1.5.
 - [dal-go/record](https://github.com/dal-go/record) v0.1.5 (`record.IsNotFound`, `record.ErrRecordNotFound`).
-- [dalgo2fs](https://github.com/dal-go/dalgo/tree/v0.104.1/adapters/dalgo2fs) at the same tag. [dalgo2files](https://github.com/dal-go/dalgo2files) `main`, read 30 November 2026, including the `NewDB` comment and `RunReadwriteTransaction`. License: [MIT](https://github.com/dal-go/dalgo2files/blob/main/LICENSE).
+- [dalgo2fs](https://github.com/dal-go/dalgo/tree/v0.104.1/adapters/dalgo2fs) at the same tag. [dalgo2files](https://github.com/dal-go/dalgo2files) `main`, read 30 November 2026, including the `NewDB` comment and `RunReadwriteTransaction`. License: [MIT](https://github.com/dal-go/dalgo2files/blob/main/LICENSE). See [Read JSON files as a database in Go: the dalgo2files adapter](/adapters/dalgo2files/).
 - [go.uber.org/mock](https://github.com/uber-go/mock) README and [NewController](https://pkg.go.dev/go.uber.org/mock/gomock#NewController). License file: [Apache-2.0](https://github.com/uber-go/mock/blob/main/LICENSE).
 - [Testcontainers for Go](https://golang.testcontainers.org/) and the [quickstart](https://golang.testcontainers.org/quickstart/). Code: [testcontainers/testcontainers-go](https://github.com/testcontainers/testcontainers-go).
 - [`testing`](https://pkg.go.dev/testing), including `TestXxx`, [`T.Fatal`](https://pkg.go.dev/testing#T.Fatal), and [`T.Helper`](https://pkg.go.dev/testing#T.Helper).

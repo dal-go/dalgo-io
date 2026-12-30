@@ -155,6 +155,8 @@ def render_matrix(inventory: dict, locale: str, guides: dict[str, str] | None = 
             link_name = 'MongoDB in Go' if locale == 'en' else 'MongoDB в Go'
         if href and identifier == 'sqlite':
             link_name = 'SQLite in Go' if locale == 'en' else 'SQLite в Go'
+        if href and identifier == 'json-files':
+            link_name = 'JSON files in Go' if locale == 'en' else 'JSON-файлы в Go'
         name_html = f'<a href="{escape(href, quote=True)}">{escape(link_name)}</a>' if href else name
         summaries = []
         for runtime in RUNTIMES:
