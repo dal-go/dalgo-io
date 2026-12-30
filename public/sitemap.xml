@@ -40,6 +40,9 @@
     <loc>https://dalgo.io/adapters/dalgo2d1/</loc>
   </url>
   <url>
+    <loc>https://dalgo.io/adapters/dalgo2files/</loc>
+  </url>
+  <url>
     <loc>https://dalgo.io/adapters/dalgo2mongodb/</loc>
   </url>
   <url>

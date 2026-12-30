@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<script src="/theme.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>JSON files as a database in Go: the dalgo2files adapter — DALgo</title>
+<meta name="description" content="Golang JSON file database: the read-only dalgo2files adapter uses JSON files as a database in Go through dal.DB. Writes and queries are not implemented." />
+<link rel="canonical" href="https://dalgo.io/adapters/dalgo2files/" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
+<meta property="og:title" content="JSON files as a database in Go: the dalgo2files adapter — DALgo" />
+<meta property="og:description" content="Golang JSON file database: the read-only dalgo2files adapter uses JSON files as a database in Go through dal.DB. Writes and queries are not implemented." />
+<meta property="og:type" content="article" />
+<meta property="og:url" content="https://dalgo.io/adapters/dalgo2files/" />
+<meta property="article:published_time" content="2026-12-30" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%230d1117'/><text x='50%25' y='52%25' text-anchor='middle' dominant-baseline='middle' font-family='ui-monospace,monospace' font-size='28' font-weight='700' fill='%232f81f7'>d/</text></svg>" />
+<link rel="stylesheet" href="/styles.css" />
+<script src="/analytics.js" defer></script>
+<link rel="stylesheet" href="/theme.css" />
+<script src="/site.js" defer></script>
+</head>
+<body>
+
+<header class="AppHeader" role="banner">
+  <div class="AppHeader-inner">
+    <a class="AppHeader-brand" href="/" aria-label="DALgo home">
+      <span class="AppHeader-brand-mark" aria-hidden="true">
+        <span class="brand-dal">DAL</span><span class="brand-go">go</span>
+      </span>
+    </a>
+
+
+
+    <nav class="AppHeader-nav" aria-label="Documentation"><a href="/go/">Go</a><a href="/typescript/">TypeScript</a><a href="/adapters/">Adapters</a><a href="/quickstart/">Quick Start</a></nav>
+
+    <div class="AppHeader-actions"><label class="theme-control" data-theme-control hidden><span aria-hidden="true">◐</span><select data-theme-switch aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+
+    </div>
+  </div>
+</header>
+
+<main id="top">
+<article class="article">
+  <header class="article-header">
+    <p class="article-kicker"><a href="/adapters/">Adapters</a></p>
+    <h1>JSON files as a database in Go: the dalgo2files adapter</h1>
+    <p class="article-meta"><time datetime="2026-12-30">30 December 2026</time></p>
+    <p class="article-standfirst">dalgo2files is the read-only JSON file adapter for DALgo in Go. It opens a directory of JSON files and supports Get, Exists, and GetMulti; writes, queries, and read-only transactions are not implemented.</p>
+  </header>
+  <nav class="Box toc" aria-label="On this page"><strong>On this page</strong><ol><li><a href="#what-dalgo2files-is">What dalgo2files is</a></li>
+<li><a href="#schema-and-file-layout">Schema and file layout</a></li>
+<li><a href="#read-path">Read path</a></li>
+<li><a href="#limitations">Limitations</a></li>
+<li><a href="#when-a-json-file-store-makes-sense">When a JSON file store makes sense</a></li>
+<li><a href="#a-short-read-example">A short read example</a></li>
+<li><a href="#alternatives">Alternatives</a></li>
+<li><a href="#capability-summary">Capability summary</a></li>
+<li><a href="#faq">FAQ</a></li>
+<li><a href="#sources">Sources</a></li></ol></nav>
+  <div class="article-prose">
+<p><a href="/">DALgo</a> is an <a href="https://github.com/dal-go/dalgo" rel="noopener">open-source</a> database abstraction layer for <a href="https://go.dev/" rel="noopener">Go</a> and TypeScript; the Go module is <a href="https://github.com/dal-go/dalgo" rel="noopener"><code>github.com/dal-go/dalgo</code></a>. A DAL, short for <a href="/articles/go-database-abstraction-layer/">database abstraction layer</a>, is a library that sits between application code and a database so the program can store and load records without calling one vendor&#x27;s client; <a href="https://en.wikipedia.org/wiki/Database_abstraction_layer" rel="noopener">Wikipedia</a> uses the same name. An adapter is the package that implements that interface for one kind of store. <a href="https://www.rfc-editor.org/rfc/rfc8259.html" rel="noopener">JSON</a>, short for JavaScript Object Notation, is a text format for objects, arrays, strings, numbers, booleans, and null. <a href="https://github.com/dal-go/dalgo2files" rel="noopener"><code>dalgo2files</code></a> is the <a href="https://github.com/dal-go/dalgo2files/blob/main/LICENSE" rel="noopener">MIT-licensed</a> JSON file adapter for DALgo: it opens a directory of JSON files and returns a <a href="https://pkg.go.dev/github.com/dal-go/dalgo/dal#DB" rel="noopener"><code>dal.DB</code></a>. Read-only here means the adapter can load records with <code>Get</code>, <code>Exists</code>, and <code>GetMulti</code>, and writes are not implemented. The <a href="/adapters/">adapter matrix</a> lists the JSON files row.</p>
+<p>This page is the reference for the Go module <a href="https://github.com/dal-go/dalgo2files" rel="noopener"><code>github.com/dal-go/dalgo2files</code></a>, a golang JSON file database adapter. The provider ID is <code>dalgo2files</code>. <a href="/adapters/dalgo2sqlite/">SQLite in Go with DALgo: pure-Go dalgo2sqlite adapter</a> is the in-process SQL store that does implement writes and queries. <a href="/articles/test-go-without-database-mocks/">Testing Go code without a database: in-memory adapter vs a golang mock database</a> records that this module&#x27;s write path cannot stand in for a write test. The <a href="/quickstart/">quickstart</a> and the <a href="/faq/">FAQ</a> are the shorter product pages.</p>
+<h2 id="what-dalgo2files-is">What dalgo2files is</h2>
+<p>The module README calls dalgo2files a DALgo provider that persists data on a file system. Current <code>main</code> reads JSON. <code>NewDB(dirPath, schemaDefinition)</code> checks that <code>dirPath</code> is an existing directory, validates the schema, and returns a <code>dal.DB</code>. The directory is the database. Each collection is a subdirectory named after the collection.</p>
+<p>The facts on this page were checked against current <code>main</code> of <a href="https://github.com/dal-go/dalgo2files" rel="noopener">dal-go/dalgo2files</a>, commit <code>c7180162580dbd9cb9d03edc488c6ea5eecb9a31</code>, which is also tag <a href="https://github.com/dal-go/dalgo2files/tree/v0.1.5" rel="noopener">v0.1.5</a>. That tree depends on <a href="https://github.com/dal-go/dalgo/tree/v0.64.2" rel="noopener">dalgo v0.64.2</a> and <a href="https://github.com/dal-go/record/tree/v0.1.1" rel="noopener">record v0.1.1</a>. The <code>go</code> line is 1.27.0. <code>Adapter()</code> reports the name <code>dalgo2files</code> and the version string <code>&quot;0.0.1&quot;</code>. <code>go test ./...</code> passed on that commit on 30 December 2026. The short read program below compiled and ran against tag v0.1.5 and against the same <code>main</code> commit that day, on a temporary directory of JSON files.</p>
+<p><code>ID()</code> returns the directory path. <code>Schema()</code> returns <code>nil</code>. The database value embeds <code>dal.NoConcurrency</code>. The source comment says file-backed store concurrency is unproven and that the conservative default is correct until stress-tested.</p>
+<h2 id="schema-and-file-layout">Schema and file layout</h2>
+<p><code>NewSchemaDefinition(map[string]*CollectionDef)</code> builds the schema. Each collection needs <code>StoreRecordsAs</code> and <code>RecordFormat</code>. Validation rejects an empty value and an unknown value.</p>
+<p><code>StoreRecordsAs</code> is one of two layouts:</p>
+<ul>
+<li><code>single_file</code> (<code>StoreCollectionRecordsInSingleFile</code>) stores one JSON array in <code>{dir}/{collection}/records.json</code>. Each entry is an object with <code>id</code> and <code>data</code>, as in <code>{&quot;id&quot;:&quot;p1&quot;,&quot;data&quot;:{&quot;title&quot;:&quot;Hello&quot;}}</code>.</li>
+<li><code>individual_files</code> (<code>StoreCollectionRecordsIndividualFiles</code>) stores one JSON file per record at <code>{dir}/{collection}/{id}.json</code>. That file holds the record data itself, as in <code>{&quot;name&quot;:&quot;Alice&quot;,&quot;age&quot;:30}</code>.</li>
+</ul>
+<p><code>RecordFormat</code> currently accepts only <code>json</code> (<code>RecordFormatJSON</code>). The README names JSON, YAML, CSV, and similar formats as the module&#x27;s aim. Current <code>CollectionDef.Validate</code> accepts only <code>json</code>. This page does not treat YAML or CSV as supported formats.</p>
+<p>A <code>Get</code> or <code>Exists</code> for a collection that is missing from the schema panics with a nil pointer dereference. Declare every collection the program will read.</p>
+<h2 id="read-path">Read path</h2>
+<p><code>Get</code>, <code>Exists</code>, and <code>GetMulti</code> are implemented.</p>
+<p>For <code>individual_files</code>, <code>Get</code> reads <code>{id}.json</code> with <code>os.ReadFile</code> and unmarshals the bytes into the record data. A missing file is a not-found result: <code>Get</code> returns a nil error and <code>record.Exists()</code> is false. <code>Exists</code> uses <code>os.Stat</code> on that path.</p>
+<p>For <code>single_file</code>, <code>Get</code> and <code>Exists</code> open <code>records.json</code> and stream-decode the array. They compare each entry <code>id</code>, unmarshaled as a string, with <code>fmt.Sprintf(&quot;%v&quot;, key.ID)</code>. <code>Get</code> unmarshals the matching <code>data</code> value. A missing file, an empty file, or a missing id is a not-found result. A JSON value that is not an array is an error. An entry whose <code>id</code> matches and whose <code>data</code> field is missing is an error on <code>Get</code>; <code>Exists</code> still reports true for that id.</p>
+<p><code>GetMulti</code> calls <code>Get</code> once per record and returns the first error. A missing record in that loop does not become an error, because <code>Get</code> itself returns a nil error for not-found.</p>
+<p>The listing below uses the public <code>dal.DB</code> returned by <code>NewDB</code>. After <code>Get</code>, the program checks <code>record.Exists()</code>.</p>
+<h2 id="limitations">Limitations</h2>
+<p>These operations are not implemented, or are not supported:</p>
+<ul>
+<li>Writes: <code>RunReadwriteTransaction</code> returns <code>dal.ErrNotImplementedYet</code> and does not run the callback. The <code>NewDB</code> comment says this driver has no working write path.</li>
+<li>Queries: <code>ExecuteQueryToRecordsReader</code> and <code>ExecuteQueryToRecordsetReader</code> return <code>dal.ErrNotImplementedYet</code>.</li>
+<li>Read-only transactions: <code>RunReadonlyTransaction</code> returns <code>dal.ErrNotSupported</code>. The source comment says file-based read operations do not support real transactions.</li>
+<li>Schema discovery: <code>Schema()</code> returns <code>nil</code>.</li>
+</ul>
+<p>There is no insert, update, or delete on this adapter. A program that must change records needs a different store.</p>
+<h2 id="when-a-json-file-store-makes-sense">When a JSON file store makes sense</h2>
+<p>A directory of JSON files fits data that is already files: configuration and fixture data, seed data kept in Git, small read-mostly lookup data, and tests that need a real <code>dal.DB</code> for <code>Get</code>. The records stay readable as JSON, and the adapter maps a collection name and an id onto those files.</p>
+<p>It does not fit concurrent writes, because writes are not implemented. It does not fit queries, because both query methods return <code>dal.ErrNotImplementedYet</code>. It does not fit large data that needs indexed lookup or filtered scans: <code>single_file</code> stream-decodes the collection array until it finds the id, and <code>individual_files</code> reads one file by id. <a href="/articles/when-to-use-dalgo/">When to use DALgo, and when not to</a> is the wider limit list.</p>
+<p>The built-in <a href="https://github.com/dal-go/dalgo/tree/main/adapters/dalgo2fs" rel="noopener"><code>dalgo2fs</code></a> adapter is a different filesystem store: it exposes filesystem metadata as records. It is not this JSON collection layout.</p>
+<h2 id="a-short-read-example">A short read example</h2>
+<p>The listing opens a directory through <code>NewDB</code>, declares a <code>users</code> collection stored as individual JSON files, and loads one record with <code>Get</code>. It compiled and ran against dalgo2files tag v0.1.5 and against commit <code>c7180162580dbd9cb9d03edc488c6ea5eecb9a31</code> on 30 December 2026, with <code>users/u1.json</code> containing <code>{&quot;name&quot;:&quot;Alice&quot;,&quot;age&quot;:30}</code>.</p>
+<div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">example.go</span><span class="codeblock-lang">Go</span></div><pre><code>package store
+
+import (
+	"context"
+
+	"github.com/dal-go/dalgo/dal"
+	"github.com/dal-go/dalgo2files"
+	"github.com/dal-go/record"
+)
+
+type User struct {
+	Name string `json:"name"`
+	Age  int    `json:"age"`
+}
+
+func OpenJSONFiles(dir string) (dal.DB, error) {
+	schema := dalgo2files.NewSchemaDefinition(map[string]*dalgo2files.CollectionDef{
+		"users": {
+			StoreRecordsAs: dalgo2files.StoreCollectionRecordsIndividualFiles,
+			RecordFormat:   dalgo2files.RecordFormatJSON,
+		},
+	})
+	return dalgo2files.NewDB(dir, schema)
+}
+
+func LoadUser(ctx context.Context, db dal.DB, id string) (User, bool, error) {
+	var user User
+	loaded := record.NewRecordWithData(record.NewKeyWithID("users", id), &amp;user)
+	if err := db.Get(ctx, loaded); err != nil {
+		return User{}, false, err
+	}
+	return user, loaded.Exists(), nil
+}</code></pre></div>
+<p><code>LoadUser</code> takes <code>dal.DB</code>. The same function can later take a handle from <a href="/adapters/dalgo2sqlite/">dalgo2sqlite</a> or from <a href="https://github.com/dal-go/dalgo2firestore" rel="noopener"><code>dalgo2firestore</code></a> without changing that read, provided those adapters can load the same collection and id. Writes still belong on an adapter that implements them. <a href="/articles/test-go-without-database-mocks/">Testing Go code without a database</a> is the page for in-memory tests; this file adapter cannot complete a write test.</p>
+<h2 id="alternatives">Alternatives</h2>
+<p>A program can read JSON itself. <a href="https://pkg.go.dev/os#ReadFile" rel="noopener"><code>os.ReadFile</code></a> reads a named file and returns its contents. <a href="https://pkg.go.dev/encoding/json" rel="noopener"><code>encoding/json</code></a> implements encoding and decoding of JSON as defined in RFC 7159; <code>Unmarshal</code> maps JSON onto Go values. That pair is enough when one process owns one file format and does not need <code>dal.DB</code>. dalgo2files is the DALgo adapter when the same <code>Get</code> call should also run on another store.</p>
+<p><a href="https://sqlite.org/docs.html" rel="noopener">SQLite</a> is a file-based SQL database engine. Its <a href="https://sqlite.org/whentouse.html" rel="noopener">appropriate uses</a> page says SQLite competes with <code>fopen()</code> and is aimed at local data storage for individual applications. <a href="/adapters/dalgo2sqlite/">dalgo2sqlite</a> opens a SQLite file or an in-memory database and implements records, queries, transactions, and schema through <code>dal.DB</code>. Choose that adapter when the program needs writes or queries.</p>
+<p><a href="https://ingitdb.com" rel="noopener">inGitDB</a> is a Git-backed database. DALgo&#x27;s adapter for it is <a href="https://github.com/ingitdb/dalgo2ingitdb" rel="noopener"><code>dalgo2ingitdb</code></a>. <a href="/articles/ingitdb-git-as-database/">Git as a database in Go: inGitDB with DALgo</a> is that walkthrough, and it notes that dalgo2files is the smaller read-only option when the program only needs to read JSON files.</p>
+<h2 id="capability-summary">Capability summary</h2>
+<p>The <a href="/adapters/#adapter-json-files">adapter matrix</a> is the inventory. The JSON files row is present. Its capability cells are Unverified: the matrix note says unknown cells stay unverified. The earlier source inventory on that row says: &quot;Configured JSON Get/Exists. Query methods return ErrNotImplementedYet; writes/transactions absent.&quot; This page does not add capabilities to that row. Current <code>main</code> also implements <code>GetMulti</code> as a loop of <code>Get</code>. TypeScript has no dedicated JSON files implementation in that inventory.</p>
+<h2 id="faq">FAQ</h2>
+<h3 id="what-is-dalgo2files">What is dalgo2files?</h3>
+<p>dalgo2files is the read-only JSON file adapter for DALgo in Go. <code>NewDB</code> opens a directory of JSON files and returns a <code>dal.DB</code> that supports <code>Get</code>, <code>Exists</code>, and <code>GetMulti</code>. The module is <a href="https://github.com/dal-go/dalgo2files" rel="noopener"><code>github.com/dal-go/dalgo2files</code></a>. The provider ID is <code>dalgo2files</code>.</p>
+<h3 id="can-i-use-json-files-as-a-database-in-go-with-this-adapter">Can I use JSON files as a database in Go with this adapter?</h3>
+<p>Yes, for reads. Declare each collection in <code>NewSchemaDefinition</code>, choose <code>single_file</code> or <code>individual_files</code>, set <code>RecordFormat</code> to <code>json</code>, and call <code>Get</code> with a record key. Writes and queries are not implemented.</p>
+<h3 id="can-dalgo2files-insert-update-or-delete-records">Can dalgo2files insert, update, or delete records?</h3>
+<p>No. Writes are not implemented. <code>RunReadwriteTransaction</code> returns <code>dal.ErrNotImplementedYet</code>. <code>ExecuteQueryToRecordsReader</code> and <code>ExecuteQueryToRecordsetReader</code> also return <code>dal.ErrNotImplementedYet</code>. <code>RunReadonlyTransaction</code> returns <code>dal.ErrNotSupported</code>.</p>
+<h3 id="when-should-i-use-sqlite-instead-of-json-files">When should I use SQLite instead of JSON files?</h3>
+<p>Use JSON files when the data is already a small directory of JSON records and the program only needs to read by id. Use <a href="/adapters/dalgo2sqlite/">dalgo2sqlite</a> when the program needs writes, queries, transactions, or schema on a SQLite file. The same <code>dal.DB</code> read can sit in front of either handle.</p>
+<h2 id="sources">Sources</h2>
+<p>Public module documentation and source, checked on 30 December 2026.</p>
+<ul>
+<li><a href="https://github.com/dal-go/dalgo2files" rel="noopener">dal-go/dalgo2files</a> current <code>main</code> commit <code>c7180162580dbd9cb9d03edc488c6ea5eecb9a31</code>, and tag <a href="https://github.com/dal-go/dalgo2files/tree/v0.1.5" rel="noopener">v0.1.5</a> at the same commit. Public APIs cited: <code>NewDB</code>, <code>NewSchemaDefinition</code>, <code>CollectionDef</code>, <code>StoreRecordsAs</code>, <code>RecordFormatJSON</code>, <code>Get</code>, <code>Exists</code>, <code>GetMulti</code>, <code>ExecuteQueryToRecordsReader</code>, <code>ExecuteQueryToRecordsetReader</code>, <code>RunReadonlyTransaction</code>, <code>RunReadwriteTransaction</code>, <code>Schema</code>, <code>ID</code>, and <code>Adapter</code>. License: <a href="https://github.com/dal-go/dalgo2files/blob/main/LICENSE" rel="noopener">MIT</a>.</li>
+<li><a href="https://github.com/dal-go/dalgo" rel="noopener">dal-go/dalgo</a> v0.64.2 and <a href="https://github.com/dal-go/record" rel="noopener">dal-go/record</a> v0.1.1, the versions current <code>main</code> requires. DALgo license: <a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT</a>.</li>
+<li><a href="https://pkg.go.dev/encoding/json" rel="noopener"><code>encoding/json</code></a> and <a href="https://pkg.go.dev/os#ReadFile" rel="noopener"><code>os.ReadFile</code></a>.</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc8259.html" rel="noopener">RFC 8259</a>, JSON.</li>
+<li><a href="https://sqlite.org/docs.html" rel="noopener">SQLite documentation</a> and <a href="https://sqlite.org/whentouse.html" rel="noopener">Appropriate Uses For SQLite</a>.</li>
+<li><a href="https://ingitdb.com" rel="noopener">inGitDB</a> and <a href="https://github.com/ingitdb/dalgo2ingitdb" rel="noopener"><code>dalgo2ingitdb</code></a>.</li>
+<li><a href="/adapters/">Adapter matrix</a> JSON files row.</li>
+</ul>
+  </div>
+  <aside class="article-related"><h2>More adapter pages</h2><ul><li><a href="/adapters/dalgo2sqlite/">SQLite in Go with DALgo: pure-Go dalgo2sqlite adapter</a></li>
+<li><a href="/adapters/dalgo2mongodb/">Golang MongoDB with DALgo: the read-only dalgo2mongodb adapter</a></li>
+<li><a href="/adapters/dalgo2postgres/">PostgreSQL in Go with DALgo: the dalgo2postgres adapter</a></li>
+<li><a href="/adapters/dalgo2redis/">Redis in Go with DALgo: the dalgo2redis adapter (read-only)</a></li>
+<li><a href="/adapters/dalgo2d1/">Cloudflare D1 in Go with DALgo: the dalgo2d1 adapter</a></li></ul></aside>
+  <p class="article-source">Source file: <a href="https://github.com/dal-go/dalgo-io/blob/main/content/adapters/dalgo2files.md"><code>content/adapters/dalgo2files.md</code></a></p>
+</article>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"JSON files as a database in Go: the dalgo2files adapter","description":"Golang JSON file database: the read-only dalgo2files adapter uses JSON files as a database in Go through dal.DB. Writes and queries are not implemented.","datePublished":"2026-12-30","dateModified":"2026-12-30","inLanguage":"en","mainEntityOfPage":"https://dalgo.io/adapters/dalgo2files/","dependencies":"Go","codeRepository":"https://github.com/dal-go/dalgo2files","author":{"@type":"Organization","name":"DALgo contributors","url":"https://dalgo.io/"},"publisher":{"@type":"Organization","@id":"https://dalgo.io/#organization","name":"Sneat Co.","url":"https://sneat.co/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DALgo","item":"https://dalgo.io/"},{"@type":"ListItem","position":2,"name":"Adapters","item":"https://dalgo.io/adapters/"},{"@type":"ListItem","position":3,"name":"JSON files as a database in Go: the dalgo2files adapter","item":"https://dalgo.io/adapters/dalgo2files/"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is dalgo2files?","acceptedAnswer":{"@type":"Answer","text":"dalgo2files is the read-only JSON file adapter for DALgo in Go. NewDB opens a directory of JSON files and returns a dal.DB that supports Get, Exists, and GetMulti. The module is github.com/dal-go/dalgo2files. The provider ID is dalgo2files."}},{"@type":"Question","name":"Can I use JSON files as a database in Go with this adapter?","acceptedAnswer":{"@type":"Answer","text":"Yes, for reads. Declare each collection in NewSchemaDefinition, choose single_file or individual_files, set RecordFormat to json, and call Get with a record key. Writes and queries are not implemented."}},{"@type":"Question","name":"Can dalgo2files insert, update, or delete records?","acceptedAnswer":{"@type":"Answer","text":"No. Writes are not implemented. RunReadwriteTransaction returns dal.ErrNotImplementedYet. ExecuteQueryToRecordsReader and ExecuteQueryToRecordsetReader also return dal.ErrNotImplementedYet. RunReadonlyTransaction returns dal.ErrNotSupported."}},{"@type":"Question","name":"When should I use SQLite instead of JSON files?","acceptedAnswer":{"@type":"Answer","text":"Use JSON files when the data is already a small directory of JSON records and the program only needs to read by id. Use dalgo2sqlite when the program needs writes, queries, transactions, or schema on a SQLite file. The same dal.DB read can sit in front of either handle."}}]}</script>
+</main>
+
+
+<footer class="AppFooter">
+  <div class="container AppFooter-inner">
+    <ul role="list">
+      <li>&copy; <span id="year">2026</span> DALgo contributors</li>
+      <li><a href="/">DALgo</a></li>
+      <li><a href="/articles/">Articles</a></li>
+      <li><a href="/tugql/">TugQL</a></li>
+      <li><a href="https://github.com/dal-go/dalgo" rel="noopener">Core repo</a></li>
+      <li><a href="https://github.com/dal-go/dalgo/blob/main/LICENSE" rel="noopener">MIT License</a></li>
+      <li><a href="/privacy/">Privacy</a></li>
+    </ul>
+    <span class="AppFooter-tag">Open-source documentation site. No accounts, no advertising.</span>
+  </div>
+<nav class="topic-footer container" data-topic-footer aria-label="Documentation"><a href="/go/">DALgo for Go</a><a href="/typescript/">DALgo for TypeScript</a><a href="/quickstart/">Quick Start</a><a href="/adapters/">Adapters and runtime support</a><a href="/why/">Why DALgo</a><a href="/collections/">Typed collections</a><a href="/interfaces/">Interfaces</a><a href="/queries/">Queries and schema</a><a href="/film/">DALgo films</a><a href="/datatug/">DALgo and DataTug</a><a href="/about/tech-stack/">Technology behind DALgo</a><a href="/faq/">DALgo FAQ</a><a href="/articles/">Articles</a><a href="/tugql/">TugQL</a></nav></footer>
+
+<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+<div class="site-feedback"><button type="button" data-feedback-launcher aria-haspopup="dialog" hidden><svg class="feedback-mark" aria-hidden="true" focusable="false" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#d4ef83"/><path d="M18 46 46 18M20 18h26v26" fill="none" stroke="#202c2a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>Suggest an improvement</button></div>
+<script id="site-feedback-widget" src="https://improveit.now/widget.js" data-space="ao58m" data-app="53707531c1e1120447e7673109bb6538" data-lang="en" data-color="#0d63e9" data-launcher="hidden" defer></script>
+<script src="/feedback.js" defer></script>
+</body>
+</html>

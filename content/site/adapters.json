@@ -74,7 +74,8 @@
     {
       "id": "dalgo2files",
       "name": "dalgo2files",
-      "url": "https://github.com/dal-go/dalgo2files"
+      "url": "https://github.com/dal-go/dalgo2files",
+      "guide": "/adapters/dalgo2files/"
     },
     {
       "id": "dalgo2logs",
