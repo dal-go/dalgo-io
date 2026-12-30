@@ -14,7 +14,7 @@ matrix: json-files
 
 ## Read a record
 
-dalgo2files requires Go 1.27.0, the version in its `go.mod`. Create a folder, put one JSON file per record under the collection name, then call `Get`.
+dalgo2files requires Go 1.27.0 or later. Create a folder, put one JSON file per record under the collection name, then call `Get`.
 
 Folder layout:
 
@@ -66,7 +66,7 @@ func LoadUser(ctx context.Context, db dal.DB, id string) (User, bool, error) {
 }
 ```
 
-`NewDB` needs an existing directory. A missing record is not an error: `Get` returns nil and `loaded.Exists()` is false. The listing compiled and ran against [dalgo2files v0.1.5](https://github.com/dal-go/dalgo2files/tree/v0.1.5) on 30 December 2026. `LoadUser` takes `dal.DB`, so the same read can later use a [dalgo2sqlite](/adapters/dalgo2sqlite/) handle. The module is [MIT-licensed](https://github.com/dal-go/dalgo2files/blob/main/LICENSE). The provider ID is `dalgo2files`.
+`NewDB` needs an existing directory. A missing record is not an error: `Get` returns nil and `loaded.Exists()` is false. The listing compiled and ran against [dalgo2files v0.1.5](https://github.com/dal-go/dalgo2files/tree/v0.1.5) on 30 December 2026. `LoadUser` takes `dal.DB`, so the same read can later use a [dalgo2sqlite](/adapters/dalgo2sqlite/) handle. The module is [MIT-licensed](https://github.com/dal-go/dalgo2files/blob/main/LICENSE). The adapter reports its name as `dalgo2files`.
 
 ## File layout
 
@@ -75,7 +75,7 @@ func LoadUser(ctx context.Context, db dal.DB, id string) (User, bool, error) {
 - `individual_files` stores `{dir}/{collection}/{id}.json`. The file holds the record fields, as in the example above.
 - `single_file` stores one array in `{dir}/{collection}/records.json`. Each entry looks like `{"id":"p1","data":{"title":"Hello"}}`.
 
-Store every `single_file` id as a JSON string. The adapter decodes `id` as a string and ignores the decode error, so an entry such as `{"id": 1, "data": {...}}` is never matched. A lookup for key `1` or `"1"` then reports the record as missing. This was checked against v0.1.5 with a file that contained only that numeric id.
+Store every `single_file` id as a JSON string. The adapter decodes `id` as a string and ignores the decode error, so an entry such as `{"id": 1, "data": {...}}` is never matched. A lookup for key `1` or `"1"` then reports the record as missing.
 
 Declare every collection you will read. `Get` or `Exists` for a collection that is missing from the schema panics.
 
@@ -87,7 +87,7 @@ Use this adapter for configuration, fixtures, seed data kept in Git, small looku
 
 Use [dalgo2sqlite](/adapters/dalgo2sqlite/) when you need writes, queries, or indexed lookup. A `single_file` collection is scanned until the id matches, and an `individual_files` collection is read one file at a time.
 
-The built-in [`dalgo2fs`](https://github.com/dal-go/dalgo/tree/main/adapters/dalgo2fs) adapter is a different store: it exposes filesystem metadata as records, not JSON collections.
+The built-in [`dalgo2fs`](https://github.com/dal-go/dalgo/tree/main/adapters/dalgo2fs) adapter is a different store: it represents files and directories as records, optionally including fields parsed from JSON or YAML, rather than reading the file contents as a collection of records.
 
 The [adapter matrix](/adapters/#adapter-json-files) lists the JSON files row.
 
@@ -106,7 +106,7 @@ The [adapter matrix](/adapters/#adapter-json-files) lists the JSON files row.
 | dalgo2files | `NewDB`, then `Get` by ID | You want those JSON files behind the same `dal.DB` reads as other DALgo adapters |
 | [dalgo2sqlite](/adapters/dalgo2sqlite/) | Open a SQLite file or in-memory database | You need writes, queries, transactions, or schema on a local SQL file |
 
-[`os.ReadFile`](https://pkg.go.dev/os#ReadFile) reads a named file and returns its contents. [`encoding/json`](https://pkg.go.dev/encoding/json) encodes and decodes JSON. [SQLite](https://sqlite.org/whentouse.html) is aimed at local data storage for individual applications and, in SQLite's own words, competes with `fopen()`.
+[SQLite](https://sqlite.org/whentouse.html) is aimed at local data storage for individual applications and, in SQLite's own words, competes with `fopen()`.
 
 ## FAQ
 

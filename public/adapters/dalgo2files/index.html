@@ -58,7 +58,7 @@
   <div class="article-prose">
 <p><a href="https://github.com/dal-go/dalgo2files" rel="noopener"><code>dalgo2files</code></a> reads records by ID from a folder of JSON files and gives you the same <a href="https://pkg.go.dev/github.com/dal-go/dalgo/dal#DB" rel="noopener"><code>dal.DB</code></a> handle as other <a href="/">DALgo</a> adapters. DALgo is a <a href="/articles/go-database-abstraction-layer/">database abstraction layer</a> (DAL) for Go: your code loads records through that handle instead of a store-specific client. JSON is short for JavaScript Object Notation, the text format in those files. The adapter is read-only: writes and queries are not implemented, so choose <a href="/adapters/dalgo2sqlite/">dalgo2sqlite</a> when you need to change records or run queries.</p>
 <h2 id="read-a-record">Read a record</h2>
-<p>dalgo2files requires Go 1.27.0, the version in its <code>go.mod</code>. Create a folder, put one JSON file per record under the collection name, then call <code>Get</code>.</p>
+<p>dalgo2files requires Go 1.27.0 or later. Create a folder, put one JSON file per record under the collection name, then call <code>Get</code>.</p>
 <p>Folder layout:</p>
 <div class="codeblock"><div class="codeblock-head"><span class="codeblock-name">text</span><span class="codeblock-lang">Text</span></div><pre><code>data/
   users/
@@ -98,20 +98,20 @@ func LoadUser(ctx context.Context, db dal.DB, id string) (User, bool, error) {
 	}
 	return user, loaded.Exists(), nil
 }</code></pre></div>
-<p><code>NewDB</code> needs an existing directory. A missing record is not an error: <code>Get</code> returns nil and <code>loaded.Exists()</code> is false. The listing compiled and ran against <a href="https://github.com/dal-go/dalgo2files/tree/v0.1.5" rel="noopener">dalgo2files v0.1.5</a> on 30 December 2026. <code>LoadUser</code> takes <code>dal.DB</code>, so the same read can later use a <a href="/adapters/dalgo2sqlite/">dalgo2sqlite</a> handle. The module is <a href="https://github.com/dal-go/dalgo2files/blob/main/LICENSE" rel="noopener">MIT-licensed</a>. The provider ID is <code>dalgo2files</code>.</p>
+<p><code>NewDB</code> needs an existing directory. A missing record is not an error: <code>Get</code> returns nil and <code>loaded.Exists()</code> is false. The listing compiled and ran against <a href="https://github.com/dal-go/dalgo2files/tree/v0.1.5" rel="noopener">dalgo2files v0.1.5</a> on 30 December 2026. <code>LoadUser</code> takes <code>dal.DB</code>, so the same read can later use a <a href="/adapters/dalgo2sqlite/">dalgo2sqlite</a> handle. The module is <a href="https://github.com/dal-go/dalgo2files/blob/main/LICENSE" rel="noopener">MIT-licensed</a>. The adapter reports its name as <code>dalgo2files</code>.</p>
 <h2 id="file-layout">File layout</h2>
 <p><code>NewSchemaDefinition</code> takes one definition per collection. <code>StoreRecordsAs</code> is either <code>individual_files</code> or <code>single_file</code>. <code>RecordFormat</code> must be <code>json</code>.</p>
 <ul>
 <li><code>individual_files</code> stores <code>{dir}/{collection}/{id}.json</code>. The file holds the record fields, as in the example above.</li>
 <li><code>single_file</code> stores one array in <code>{dir}/{collection}/records.json</code>. Each entry looks like <code>{&quot;id&quot;:&quot;p1&quot;,&quot;data&quot;:{&quot;title&quot;:&quot;Hello&quot;}}</code>.</li>
 </ul>
-<p>Store every <code>single_file</code> id as a JSON string. The adapter decodes <code>id</code> as a string and ignores the decode error, so an entry such as <code>{&quot;id&quot;: 1, &quot;data&quot;: {...}}</code> is never matched. A lookup for key <code>1</code> or <code>&quot;1&quot;</code> then reports the record as missing. This was checked against v0.1.5 with a file that contained only that numeric id.</p>
+<p>Store every <code>single_file</code> id as a JSON string. The adapter decodes <code>id</code> as a string and ignores the decode error, so an entry such as <code>{&quot;id&quot;: 1, &quot;data&quot;: {...}}</code> is never matched. A lookup for key <code>1</code> or <code>&quot;1&quot;</code> then reports the record as missing.</p>
 <p>Declare every collection you will read. <code>Get</code> or <code>Exists</code> for a collection that is missing from the schema panics.</p>
 <p><code>GetMulti</code> loads each record with <code>Get</code> and returns the first error.</p>
 <h2 id="when-to-use-json-files">When to use JSON files</h2>
 <p>Use this adapter for configuration, fixtures, seed data kept in Git, small lookup tables, and tests that only need to read a record by ID. The files stay readable JSON.</p>
 <p>Use <a href="/adapters/dalgo2sqlite/">dalgo2sqlite</a> when you need writes, queries, or indexed lookup. A <code>single_file</code> collection is scanned until the id matches, and an <code>individual_files</code> collection is read one file at a time.</p>
-<p>The built-in <a href="https://github.com/dal-go/dalgo/tree/main/adapters/dalgo2fs" rel="noopener"><code>dalgo2fs</code></a> adapter is a different store: it exposes filesystem metadata as records, not JSON collections.</p>
+<p>The built-in <a href="https://github.com/dal-go/dalgo/tree/main/adapters/dalgo2fs" rel="noopener"><code>dalgo2fs</code></a> adapter is a different store: it represents files and directories as records, optionally including fields parsed from JSON or YAML, rather than reading the file contents as a collection of records.</p>
 <p>The <a href="/adapters/#adapter-json-files">adapter matrix</a> lists the JSON files row.</p>
 <h2 id="limitations">Limitations</h2>
 <ul>
@@ -122,7 +122,7 @@ func LoadUser(ctx context.Context, db dal.DB, id string) (User, bool, error) {
 </ul>
 <h2 id="alternatives">Alternatives</h2>
 <div class="article-table-wrap"><table class="article-table"><thead><tr><th>Approach</th><th>What you call</th><th>When it fits</th></tr></thead><tbody><tr><td><a href="https://pkg.go.dev/os#ReadFile" rel="noopener"><code>os.ReadFile</code></a> and <a href="https://pkg.go.dev/encoding/json" rel="noopener"><code>encoding/json</code></a></td><td>Read the file bytes, then <code>Unmarshal</code> JSON into a Go value</td><td>One program owns one file format and does not need <code>dal.DB</code></td></tr><tr><td>dalgo2files</td><td><code>NewDB</code>, then <code>Get</code> by ID</td><td>You want those JSON files behind the same <code>dal.DB</code> reads as other DALgo adapters</td></tr><tr><td><a href="/adapters/dalgo2sqlite/">dalgo2sqlite</a></td><td>Open a SQLite file or in-memory database</td><td>You need writes, queries, transactions, or schema on a local SQL file</td></tr></tbody></table></div>
-<p><a href="https://pkg.go.dev/os#ReadFile" rel="noopener"><code>os.ReadFile</code></a> reads a named file and returns its contents. <a href="https://pkg.go.dev/encoding/json" rel="noopener"><code>encoding/json</code></a> encodes and decodes JSON. <a href="https://sqlite.org/whentouse.html" rel="noopener">SQLite</a> is aimed at local data storage for individual applications and, in SQLite&#x27;s own words, competes with <code>fopen()</code>.</p>
+<p><a href="https://sqlite.org/whentouse.html" rel="noopener">SQLite</a> is aimed at local data storage for individual applications and, in SQLite&#x27;s own words, competes with <code>fopen()</code>.</p>
 <h2 id="faq">FAQ</h2>
 <h3 id="does-dalgo2files-support-yaml-or-csv">Does dalgo2files support YAML or CSV?</h3>
 <p>No. <code>RecordFormat</code> accepts only <code>json</code>. Any other format is rejected when the schema is validated.</p>
