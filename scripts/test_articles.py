@@ -181,6 +181,39 @@ class ArticleSchema(unittest.TestCase):
         self.assertIn('"datePublished":"2026-11-07"', page)
         self.assertIn('"dateModified":"2026-12-30"', page)
 
+    def test_typescript_article_covers_plugins_and_addons(self):
+        articles = load_articles()
+        article = next(item for item in articles if item.slug == "typescript-database-abstraction")
+        self.assertEqual(article.date.isoformat(), "2026-11-27")
+        self.assertEqual(article.updated.isoformat(), "2027-01-01")
+        self.assertGreaterEqual(len(article.description), 120)
+        self.assertLessEqual(len(article.description), 160)
+        self.assertIn("plugins", article.description)
+        self.assertIn("Kysely vs Drizzle", article.description)
+        self.assertEqual(article.title, "Database abstraction layer for TypeScript: @dalgo/core")
+        page = render_article(article, articles)
+        prose = page.split('<div class="article-prose">', 1)[1]
+        first = prose.split("</p>", 1)[0]
+        self.assertIn("database abstraction layer, or DAL", first)
+        self.assertIn("object-relational mapper", first)
+        self.assertIn("Structured Query Language", first)
+        self.assertIn("create, read, update, and delete", first)
+        self.assertIn("software development kit", first)
+        self.assertIn("plugin", first)
+        self.assertIn("add-on", first)
+        self.assertIn(
+            'id="plugins-and-add-ons-how-backends-plug-into-dalgo-core"',
+            page,
+        )
+        self.assertIn("no plugin registry", page)
+        self.assertIn("implements Database", page)
+        self.assertIn("KyselyPlugin", page)
+        self.assertIn("Does @dalgo/core have plugins or add-ons?", page)
+        faq = page.split('"@type":"FAQPage"', 1)[1]
+        self.assertIn("Does @dalgo/core have plugins or add-ons?", faq)
+        self.assertIn('"datePublished":"2026-11-27"', page)
+        self.assertIn('"dateModified":"2027-01-01"', page)
+
 
 if __name__ == "__main__":
     unittest.main()
