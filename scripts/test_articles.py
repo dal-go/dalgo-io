@@ -189,6 +189,7 @@ class ArticleSchema(unittest.TestCase):
         self.assertGreaterEqual(len(article.description), 120)
         self.assertLessEqual(len(article.description), 160)
         self.assertIn("plugins", article.description)
+        self.assertIn("models records and queries", article.description)
         self.assertIn("Kysely vs Drizzle", article.description)
         self.assertEqual(article.title, "Database abstraction layer for TypeScript: @dalgo/core")
         page = render_article(article, articles)
@@ -199,13 +200,13 @@ class ArticleSchema(unittest.TestCase):
         self.assertIn("Structured Query Language", first)
         self.assertIn("create, read, update, and delete", first)
         self.assertIn("software development kit", first)
-        self.assertIn("plugin", first)
-        self.assertIn("add-on", first)
+        self.assertIn("plugins and add-ons", first)
         self.assertIn(
             'id="plugins-and-add-ons-how-backends-plug-into-dalgo-core"',
             page,
         )
         self.assertIn("no plugin registry", page)
+        self.assertIn("Prisma ORM 8", page)
         self.assertIn("implements Database", page)
         self.assertIn("KyselyPlugin", page)
         self.assertIn("Does @dalgo/core have plugins or add-ons?", page)
